@@ -608,7 +608,7 @@ body.tv .gb-head .map-zoom { font-size: clamp(14px, 1.9vmin, 30px); }
 .cel-pic { font-size: 16vmin; line-height: 1; margin: 2vmin 0 1vmin; animation: celBob 1s ease-in-out infinite; }
 .cel-pic img.emo { display: inline-block; }
 .cel-pic.art { width: min(64vmin, 560px); aspect-ratio: 128 / 80; margin: 2vmin auto 1vmin; border: .8vmin solid #1E1914; animation: none; box-shadow: 0 1vmin 0 rgba(0,0,0,.2); }
-/* 캔바로 그린 도착 그림(arrive/*.jpg): 도트 그림과 같은 16:10 자리, 조금 더 크게. 3:2 원본은 위아래를 살짝 잘라 맞춘다 */
+/* 손으로 그린 듯한 수채화 도착 그림(arrive/*.jpg, 16:10): 도트 그림과 같은 자리, 조금 더 크게 */
 .cel-pic.art.photo { width: min(66vmin, 600px); overflow: hidden; background: #FFF6D8; }
 .cel-pic.art.photo img.stopimg { image-rendering: auto; }
 @keyframes celBob { 50% { transform: translateY(-1.6vmin) rotate(4deg); } }
@@ -1949,7 +1949,7 @@ window.NBPix = (function () {
   var MODE = HAS_GAS ? 'gas' : (CFG ? 'api' : (IS_LOCAL ? 'demo' : 'setup'));
   if (!HAS_GAS && location.hash === '#setup') MODE = 'setup';
   var KEY = CFG ? CFG.key : '';
-  var APP_VER = '128';   // sw.js의 VERSION(nb-v43)과 같은 숫자로 맞춘다
+  var APP_VER = '129';   // sw.js의 VERSION(nb-v43)과 같은 숫자로 맞춘다
   if (document.getElementById('verInfo')) document.getElementById('verInfo').textContent = '화면 ' + APP_VER;   // 공기계가 새 화면을 받았는지 확인용
   // 가까운 곳부터 출발하는 기본 코스 (누적 km, 어림값). 실제 코스는 구글 시트 [코스] 탭이 정한다.
   // 거점 사이 60~90km 안팎: 하루 20~30km씩 주 3회면 대략 일주일에 거점 하나. 제주는 배를 타고 간다
@@ -2878,7 +2878,7 @@ window.NBPix = (function () {
     celState = { key: key, last: now };
     celebrate(name, nextName, left);
   }
-  // 거점 도착 그림(캔바 일러스트, arrive 폴더). 이름 안에 지명이 들어 있으면 연결, 긴 이름부터. 없거나 못 받으면 도트 풍경화
+  // 거점 도착 그림(수채화 일러스트, arrive 폴더). 이름 안에 지명이 들어 있으면 연결, 긴 이름부터. 없거나 못 받으면 도트 풍경화
   var ARRIVE_IMG = { '내북초': 'naebuk', '청주': 'cheongju', '공주': 'gongju', '전주': 'jeonju', '남원': 'namwon', '광주': 'gwangju',
     '목포': 'mokpo', '제주': 'jeju', '여수': 'yeosu', '진주': 'jinju', '창원': 'changwon', '진해': 'changwon', '부산': 'busan',
     '울산': 'ulsan', '포항': 'pohang', '안동': 'andong', '태백': 'taebaek', '강릉': 'gangneung', '속초': 'sokcho', '춘천': 'chuncheon',
