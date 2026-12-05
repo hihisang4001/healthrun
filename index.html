@@ -3797,79 +3797,122 @@ window.NBPix = (function () {
 
   /* ── 3D 초코 (스프라이트 스태킹): 다음 목표 막대의 초코를 대신한다 ──
      몸통·머리·귀·다리를 입체 덩어리로 정해 높이별 단면(최대 24층)을 만들고, 1점씩 올려 쌓아 돌린다(세로 0.82배로 비스듬히).
-     맨몸(착장 없음). 막대 위 2D 초코(gDog)는 자리·말풍선 기준으로만 남기고 보이지 않게 한다.
+     도착 그림 속 초코와 같은 차림(벙거지 모자·스카프·금빛 이름표·배낭, C3GEAR). 막대 위 2D 초코(gDog)는 자리·말풍선 기준으로만 남기고 보이지 않게 한다.
      달리는 시간(restMode run)에는 막대 제자리에서 오른쪽을 보고 달리다가 3분쯤마다 15~20초 현황판 전체를 뛰어다니고 돌아온다.
      쉬는 시간에는 막대에서 3D로 앉거나 엎드려 존다. 말풍선은 뛰어다니는 동안 머리 위를 따라다닌다.
      시험: nbRoamTest() 지금 뛰어나가기, nbRestTest('2026-11-23T13:00') 쉬는 자세 */
-  var C3 = { k: '#1E1914', h: '#C98A52', l: '#B0703F', b: '#8A5230', s: '#6E3F22', d: '#5A3119', D: '#43230F', w: '#FFFFFF', e: '#111111', n: '#2B1A10', p: '#E8607A', r: '#D9776A' };
+  // 색: 도착 그림 속 초코(생강빛 갈색 곱슬 토이푸들 + 크림색 벙거지 모자·스카프·금빛 발바닥 이름표·황갈색 배낭)에 맞춤
+  var C3 = { k: '#1E1914', h: '#F6A04E', l: '#F7BE85', b: '#CF6420', s: '#8C3A0C', d: '#A8460F', D: '#6E2A08', w: '#FFFFFF', e: '#111111', n: '#2B1A10', p: '#E8607A',
+             H: '#F6E7C8', B: '#E9D2A6', a: '#C9A06A', c: '#F3E0BE', g: '#E8B43A', t: '#D9A35E', T: '#A8702F' };
   var C3N = 34, C3H = 24, C3TILT = 0.82, C3ANG = 32;
   var C3SIZE = 0.85;   // 2D 초코 대비 3D 초코 크기 (현황판 막대·지도 공통)
+  var C3GEAR = true;   // 모자·스카프·배낭 (도착 그림 초코와 같은 차림)
   var C3PARTY = ['야호! ○○ 도착이다!', '다 같이 달려서 왔어! 고마워!', '기분 최고! 꼬리가 저절로 흔들려!'];   // 도착 축하 말풍선 (3초마다)
   var C3REST_AI = 6;   // 앉기·엎드리기는 보는 사람 쪽(오른쪽 앞, 비스듬한 정면)을 본다
   var C3Z = ['####', '..#.', '.#..', '####'];
   function c3ev(x, y, z, cx, cy, cz, rx, ry, rz) { var a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz; return a * a + b * b + c * c; }
   function c3ell(x, y, z, cx, cy, cz, rx, ry, rz) { return c3ev(x, y, z, cx, cy, cz, rx, ry, rz) <= 1; }
-  // 머리(눈·코·혀·볼·귀·주둥이 포함). 코·혀·볼은 앞뒤 2칸 두께라 정면에서 세로로 눌려도 사라지지 않는다
-  function c3head(x, y, z, hx, hz, o) {
-    var ay = Math.abs(y), ey = o.earY || 5;
-    if (x >= hx + 3.6 && x <= hx + 5.6 && Math.abs(ay - 2) <= 0.5) {
-      if (o.closed) { if (z === hz + 1) return 'e'; }
-      else if (z >= hz + 1 && z <= hz + 2) return (z === hz + 2 && ay < 2 && x < hx + 4.6) ? 'w' : 'e';
-    }
-    if (x >= hx + 6.2 && x <= hx + 7.6 && ay <= 1.1 && z >= hz - 1 && z <= hz) return 'n';
-    if (o.tongue && x >= hx + 4.8 && x <= hx + 6.6 && ay <= 0.8 && z >= hz - 4 && z <= hz - 3) return 'p';
-    if (z === hz - 1 && Math.abs(ay - 3.3) <= 0.6 && x >= hx + 2.8 && x <= hx + 4.6) return 'r';
-    if (c3ell(x, ay, z, hx + 0.4, ey, hz - 1.4, 2.4, 1.4, 4.3)) return ay > ey + 0.4 ? 'D' : 'd';
-    if (c3ell(x, y, z, hx + 5.2, 0, hz - 1.6, 2.4, 2.5, 1.9)) return 'l';
-    if (c3ell(x, y, z, hx, 0, hz, 5.2, 5, 4.8)) return z >= hz - 2 ? 'b' : 's';
+  // 벙거지 모자: 둥근 머리 위 크라운 + 넓은 챙(한 층), 크라운 아래 띠
+  function c3hat(x, y, z, hx, hz) {
+    if (!C3GEAR) return null;
+    hz = Math.round(hz);
+    var dx = x - hx + 1.6, r2 = dx * dx + y * y;
+    if (z === hz + 4 && r2 <= 22) return 'B';
+    if (z >= hz + 4 && z <= hz + 6) { var r = z === hz + 6 ? 2.7 : 3.7; if (r2 <= r * r) return z === hz + 5 ? 'a' : 'H'; }
     return null;
   }
-  function c3tail(x, y, z, pts) {   // 꼬리: 점 11개를 이은 굵은 줄, 끝은 밝게
+  // 머리(모자·눈·코·입·주둥이·귀 포함). 둥글고 큰 푸들 머리, 짧은 주둥이, 털 색과 같은 복슬 귀
+  function c3head(x, y, z, hx, hz, o) {
+    var ay = Math.abs(y), ey = o.earY || 5;
+    var c = c3hat(x, y, z, hx, hz); if (c) return c;
+    if (x >= hx + 3.4 && x <= hx + 5.8 && Math.abs(ay - 2.4) <= 0.9) {
+      if (o.closed) { if (Math.round(z) === Math.round(hz) + 1) return 'e'; }
+      else if (z >= hz + 0.5 && z <= hz + 2.5) return (z >= hz + 1.5 && ay < 2.4) ? 'w' : 'e';
+    }
+    if (x >= hx + 5.6 && x <= hx + 7.4 && ay <= 1.1 && z >= hz - 1 && z <= hz) return 'n';
+    if (o.tongue && x >= hx + 4.6 && x <= hx + 6.6 && ay <= 1 && z >= hz - 4 && z <= hz - 3) return 'p';
+    if (c3ell(x, ay, z, hx + 0.2, ey + 0.3, hz - 2.2, 2.6, 2, 4.1)) return ay > ey + 0.9 ? 'D' : 'd';
+    if (c3ell(x, y, z, hx + 4.8, 0, hz - 1.8, 2.3, 2.6, 2)) return 'l';
+    if (c3ell(x, y, z, hx, 0, hz, 5.7, 5.6, 5.1)) return z >= hz - 2 ? 'b' : 's';
+    return null;
+  }
+  // 목 스카프(크림색) + 가슴 앞 금빛 발바닥 이름표
+  function c3scarf(x, y, z, nx, nz, rz) {
+    if (!C3GEAR) return null;
+    if (x >= nx + 1.6 && x <= nx + 2.8 && Math.abs(y) <= 1 && z >= nz - 2.4 && z <= nz - 1.2) return 'g';
+    if (c3ell(x, y, z, nx, 0, nz, 1.9, 4.6, rz || 1.3)) return 'c';
+    return null;
+  }
+  // 등에 멘 배낭: 둥근 상자, 위 덮개는 진하게
+  function c3pack(x, y, z, cx, z0, z1, hw) {
+    if (!C3GEAR) return null;
+    if (Math.abs(x - cx) <= (hw || 2.4) && Math.abs(y) <= 3.1 && z >= z0 && z <= z1) {
+      if (Math.abs(x - cx) > (hw || 2.4) - 0.6 && Math.abs(y) > 2.6) return null;   // 모서리 둥글게
+      return z >= z1 - 1 ? 'T' : 't';
+    }
+    return null;
+  }
+  function c3tail(x, y, z, pts) {   // 꼬리: 짧은 줄 끝에 복슬 방울
+    var e = pts[pts.length - 1], ex = x - e[0], ey = y - e[1], ez = z - e[2];
+    if (ex * ex + ey * ey + ez * ez <= 3.2) return 'h';
     for (var i = 0; i < pts.length; i++) {
       var q = pts[i], dx = x - q[0], dy = y - q[1], dz = z - q[2];
-      if (dx * dx + dy * dy + dz * dz <= 1.7) return i > pts.length * 0.7 ? 'h' : 'b';
+      if (dx * dx + dy * dy + dz * dz <= 1.2) return 'b';
     }
     return null;
   }
   function c3line(fn) { var a = []; for (var i = 0; i <= 10; i++) a.push(fn(i / 10)); return a; }
   var C3POSE = {
     run: { n: 4, top: 18, at: function (x, y, z, f) {
-      var bob = [1, 0, 1, 0][f], sw = [2, 0, -2, 0][f], wag = [1, 0, -1, 0][f], hz = 13 + bob;
-      var c = c3head(x, y, z, 6, hz, { tongue: true }); if (c) return c;
-      if (c3ell(x, y, z, -1.5, 0, 7.5 + bob, 6.5, 4.8, 4.3)) return z >= 6 + bob ? 'b' : 's';
-      c = c3tail(x, y, z, c3line(function (t) { return [-7.5 - 2.5 * Math.sin(t * 1.6), wag * 1.5 * t, 9 + bob + 5 * t]; })); if (c) return c;
+      var bob = [1, 0, 1, 0][f], sw = [2, 0, -2, 0][f], wag = [1, 0, -1, 0][f], hz = 12 + bob;
+      var c = c3head(x, y, z, 5.6, hz, { tongue: true }); if (c) return c;
+      c = c3pack(x, y, z, -2.4, 10 + bob, 13 + bob); if (c) return c;
+      c = c3scarf(x, y, z, 2.4, 8.6 + bob, 1.6); if (c) return c;
+      if (c3ell(x, y, z, -1.5, 0, 7.2 + bob, 6.4, 5, 4.4)) {
+        if (C3GEAR && Math.abs(x - 0.6) <= 0.6 && z >= 6 + bob) return 'T';   // 배낭 끈
+        return z >= 6 + bob ? 'b' : 's';
+      }
+      c = c3tail(x, y, z, c3line(function (t) { return [-7.4 - 1.2 * t, wag * 1.2 * t, 9.5 + bob + 3.2 * t]; })); if (c) return c;
       if (z <= 4 + bob) {
-        var legs = [[3.5, -2.8, 1], [3.5, 2.8, -1], [-5, -2.8, -1], [-5, 2.8, 1]];
+        var legs = [[3.3, -2.8, 1], [3.3, 2.8, -1], [-4.8, -2.8, -1], [-4.8, 2.8, 1]];
         for (var i = 0; i < 4; i++) {
           var L = legs[i], off = (f % 2 === 0 ? sw * L[2] : 0) * (4 + bob - z) / 4;
-          if (Math.abs(x - (L[0] + off)) <= 1.4 && Math.abs(y - L[1]) <= 1.3) return z <= 0 ? 'D' : (z <= 1 ? 's' : 'b');
+          if (Math.abs(x - (L[0] + off)) <= 1.6 && Math.abs(y - L[1]) <= 1.5) return z <= 0 ? 'D' : (z <= 1 ? 'l' : 'b');
         }
       }
       return null;
     } },
-    // 앉기: 엉덩이를 바닥에, 앞다리는 곧게, 가슴은 숨 쉬듯 부풀고, 꼬리는 바닥↔위
+    // 앉기: 엉덩이를 바닥에, 앞다리는 곧게, 가슴은 숨 쉬듯 부풀고, 꼬리 방울은 바닥↔위
     sit: { n: 2, top: 20, at: function (x, y, z, f) {
       var br = f ? 0.35 : 0;
-      var c = c3head(x, y, z, 3.2, 15, { tongue: true }); if (c) return c;
-      if (Math.abs(x - 2.6) <= 1.2 && Math.abs(Math.abs(y) - 2.2) <= 1.1 && z <= 6) return z <= 0 ? 'D' : (z <= 1 ? 's' : 'b');
-      if (c3ell(x, y, z, 1, 0, 9, 3.6 + br, 4.3 + br, 4.8)) return z >= 7 ? 'b' : 's';
-      if (c3ell(x, y, z, -2.5, 0, 4.2, 4.2, 4.9, 4.2)) return z >= 3 ? 'b' : 's';
-      if (Math.abs(x - 0.5) <= 2 && Math.abs(Math.abs(y) - 3.8) <= 1 && z <= 1) return z <= 0 ? 'D' : 'b';
-      return c3tail(x, y, z, c3line(function (t) { return f ? [-6.2 - 2 * t, 0, 2 + 5 * t] : [-6.2 - 2 * t, 3 * t, 1]; }));
+      var c = c3head(x, y, z, 3, 14.6, { tongue: true }); if (c) return c;
+      c = c3scarf(x, y, z, 1.6, 10.6, 1.5); if (c) return c;
+      c = c3pack(x, y, z, -3.2, 6, 11.4, 1.4); if (c) return c;
+      if (Math.abs(x - 2.6) <= 1.3 && Math.abs(Math.abs(y) - 2.2) <= 1.2 && z <= 6) return z <= 0 ? 'D' : (z <= 1 ? 'l' : 'b');
+      if (c3ell(x, y, z, 1, 0, 8.6, 3.7 + br, 4.4 + br, 4.6)) return z >= 7 ? 'b' : 's';
+      if (c3ell(x, y, z, -2.5, 0, 4.2, 4.3, 5, 4.2)) return z >= 3 ? 'b' : 's';
+      if (Math.abs(x - 0.5) <= 2 && Math.abs(Math.abs(y) - 3.9) <= 1.1 && z <= 1) return z <= 0 ? 'D' : 'b';
+      return c3tail(x, y, z, c3line(function (t) { return f ? [-6.4 - 1.2 * t, 0, 2 + 3.6 * t] : [-6.4 - 1.6 * t, 2.2 * t, 1.4]; }));
     } },
     // 엎드리기: 배를 바닥에, 머리는 앞발 위, 눈 감고 배가 오르내린다
     lie: { n: 2, top: 11, at: function (x, y, z, f) {
-      var c = c3head(x, y, z, 6.5, 6, { closed: true, earY: 5.4 }); if (c) return c;
-      if (Math.abs(Math.abs(y) - 2.6) <= 1.1 && x >= 4 && x <= 11.5 && z <= 1) return z <= 0 ? 's' : 'b';
-      if (c3ell(x, y, z, -1.5, 0, 3.6, 6.8, 5, 3.4 + (f ? 0.4 : 0))) return z >= 2 ? 'b' : 's';
-      if (c3ell(x, Math.abs(y), z, -4.5, 4.9, 1.5, 2.6, 1.2, 1.6)) return 'b';
-      return c3tail(x, y, z, c3line(function (t) { return [-8 - 1.5 * t, 3 * t * t, 1]; }));
+      var c = c3head(x, y, z, 6.4, 6, { closed: true, earY: 5.4 }); if (c) return c;
+      c = c3scarf(x, y, z, 2.6, 3.8, 1.3); if (c) return c;
+      c = c3pack(x, y, z, -2.6, 5 + (f ? 1 : 0), 7.6 + (f ? 0.4 : 0)); if (c) return c;
+      if (Math.abs(Math.abs(y) - 2.6) <= 1.2 && x >= 4 && x <= 11.5 && z <= 1) return z <= 0 ? 'l' : 'b';
+      if (c3ell(x, y, z, -1.5, 0, 3.6, 6.8, 5.1, 3.5 + (f ? 0.4 : 0))) return z >= 2 ? 'b' : 's';
+      if (c3ell(x, Math.abs(y), z, -4.5, 5, 1.5, 2.7, 1.3, 1.7)) return 'b';
+      return c3tail(x, y, z, c3line(function (t) { return [-8 - 1.2 * t, 2 * t * t, 1.4]; }));
     } }
   };
   function c3mix(a, b, t) {
     var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), o = [];
     for (var s = 16; s >= 0; s -= 8) o.push(Math.round(((A >> s) & 255) * (1 - t) + ((B >> s) & 255) * t));
     return 'rgb(' + o.join(',') + ')';
+  }
+  function c3hex(a, b, t) {
+    var m = c3mix(a, b, t).match(/\d+/g);
+    return '#' + m.map(function (v) { return ('0' + (+v).toString(16)).slice(-2); }).join('');
   }
   function c3shade(hex, k) {
     var n = parseInt(hex.slice(1), 16), m = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
@@ -3885,10 +3928,13 @@ window.NBPix = (function () {
       for (var j = 0; j < C3N; j++) for (var i = 0; i < C3N; i++) {
         var k = P.at(i - C3N / 2 + 0.5, j - C3N / 2 + 0.5, z, f); if (!k) continue;
         any = true;
-        if (k === 'b' || k === 's') {   // 털: 아래 진한 갈색 → 위 밝은 갈색 (층마다 줄무늬가 생기지 않게 높이로만)
+        // 곱슬 털: 점마다 조금 밝거나 어둡게 (푸들 털 뭉치 느낌). 모자·배낭·눈코는 그대로
+        var hh = ((i * 73856093) ^ (j * 19349663) ^ (z * 83492791)) >>> 0, cu = hh % 7 === 0 ? 0.82 : (hh % 7 === 1 ? 1.12 : 1);
+        if (k === 'b' || k === 's') {   // 털: 아래 진한 갈색 → 위 밝은 생강빛 (층마다 줄무늬가 생기지 않게 높이로만)
           var t = Math.max(0, Math.min(1, (z - 1) / (P.top - 3)));
-          g.fillStyle = t < 0.5 ? c3mix(C3.s, C3.b, t * 2) : c3mix(C3.b, C3.h, (t - 0.5) * 2);
-        } else g.fillStyle = 'weprn'.indexOf(k) >= 0 ? C3[k] : c3shade(C3[k], 0.85 + 0.2 * Math.min(1, z / P.top));
+          g.fillStyle = c3shade(t < 0.5 ? c3hex(C3.s, C3.b, t * 2) : c3hex(C3.b, C3.h, (t - 0.5) * 2), cu);
+        } else if ('dDlh'.indexOf(k) >= 0) g.fillStyle = c3shade(C3[k], cu * (0.9 + 0.15 * Math.min(1, z / P.top)));
+        else g.fillStyle = 'weprng'.indexOf(k) >= 0 ? C3[k] : c3shade(C3[k], 0.88 + 0.16 * Math.min(1, z / P.top));
         g.fillRect(i, j, 1, 1);
       }
       list.push(any ? cv : null);
