@@ -291,6 +291,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--turf); outline-
 }
 /* 거점 도트 풍경화 (128×80) */
 img.stopimg { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+img.stopimg.scene { image-rendering: auto; }
 /* 거점 풍경화가 있으면: 글자는 왼쪽, 그림은 오른쪽 절반을 크게 */
 .goal-pic.art { order: 2; margin-left: auto; width: 50%; height: auto; aspect-ratio: 128 / 80; font-size: inherit; padding: 0; overflow: hidden; border: 3px solid rgba(255,255,255,.85); background: none; border-radius: 16px; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
 .goal-txt { min-width: 0; flex: 1; align-self: flex-start; }   /* 위로 붙여서 아래쪽은 초코가 뛰어오를 자리로 */
@@ -2819,7 +2820,7 @@ window.NBPix = (function () {
     var prev = stops[ni - 1], next = stops[ni];
     var seg = Math.max(1e-9, next.laps - prev.laps);
     var pct = Math.max(0, Math.min(1, (pos - prev.laps) / seg)) * 100;
-    setStopPic($('gPic'), next.name);
+    setScenePic($('gPic'), next.name);
     $('gLbl').textContent = round > 0 ? (round + 1) + '번째 여행 · 다음 목표' : '다음 목표';
     $('gName').textContent = next.name;
     $('gLeft').innerHTML = '앞으로<b class="num">' + lapsTxt(Math.max(1, Math.ceil(next.laps - pos))) + '</b>바퀴!';
@@ -2887,6 +2888,20 @@ window.NBPix = (function () {
     var n = String(name || '').replace(/\s/g, ''), ks = Object.keys(ARRIVE_IMG).sort(function (a, b) { return b.length - a.length; });
     for (var i = 0; i < ks.length; i++) if (n.indexOf(ks[i]) >= 0) return 'arrive/' + ARRIVE_IMG[ks[i]] + '.jpg';
     return null;
+  }
+  // 다음 목표 블록의 거점 그림: 도착 그림에서 초코만 뺀 풍경(scene 폴더). 없거나 못 받으면 도트 풍경화
+  function setScenePic(box, name) {
+    var a = arriveImg(name), src = a ? a.replace('arrive/', 'scene/') : null;
+    if (!src) { delete box.dataset.scene; setStopPic(box, name); return; }
+    if (box.dataset.scene === src && box.querySelector('img')) return;   // 같은 그림이면 다시 그리지 않는다 (깜빡임 방지)
+    box.dataset.scene = src;
+    var img = new Image();
+    img.className = 'stopimg scene'; img.alt = name + ' 풍경'; img.draggable = false;
+    img.onerror = function () { delete box.dataset.scene; setStopPic(box, name); };
+    img.src = src;
+    box.classList.add('art');
+    box.innerHTML = '';
+    box.appendChild(img);
   }
   function setArrivePic(box, name) {
     var src = arriveImg(name);
