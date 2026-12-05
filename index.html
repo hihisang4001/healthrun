@@ -3816,7 +3816,7 @@ window.NBPix = (function () {
      달리는 시간(restMode run)에는 막대 제자리에서 오른쪽을 보고 달리다가 3분쯤마다 15~20초 현황판 전체를 뛰어다니고 돌아온다.
      쉬는 시간에는 막대에서 3D로 앉거나 엎드려 존다. 말풍선은 뛰어다니는 동안 머리 위를 따라다닌다.
      시험: nbRoamTest() 지금 뛰어나가기, nbRestTest('2026-11-23T13:00') 쉬는 자세 */
-  var C3 = { k: '#1E1914', h: '#C98A52', l: '#B0703F', b: '#8A5230', s: '#6E3F22', d: '#5A3119', D: '#43230F', w: '#FFFFFF', e: '#111111', n: '#2B1A10', p: '#E8607A', r: '#D9776A' };
+  var C3 = { k: '#1E1914', h: '#C98A52', l: '#D9A06A', b: '#8A5230', s: '#6E3F22', d: '#5A3119', D: '#43230F', w: '#FFFFFF', e: '#111111', n: '#2B1A10', p: '#E8607A', r: '#F08A8A', g: '#8A6A58' };
   var C3N = 34, C3H = 24, C3TILT = 0.82, C3ANG = 32;
   var C3SIZE = 0.85;   // 2D 초코 대비 3D 초코 크기 (현황판 막대·지도 공통)
   var C3PARTY = ['야호! ○○ 도착이다!', '다 같이 달려서 왔어! 고마워!', '기분 최고! 꼬리가 저절로 흔들려!'];   // 도착 축하 말풍선 (3초마다)
@@ -3829,11 +3829,12 @@ window.NBPix = (function () {
     var ay = Math.abs(y), ey = o.earY || 5;
     if (x >= hx + 3.6 && x <= hx + 5.6 && Math.abs(ay - 2) <= 0.5) {
       if (o.closed) { if (z === hz + 1) return 'e'; }
-      else if (z >= hz + 1 && z <= hz + 2) return (z === hz + 2 && ay < 2 && x < hx + 4.6) ? 'w' : 'e';
+      else if (z >= hz && z <= hz + 2) return (z === hz + 2 && ay < 2 && x < hx + 4.6) ? 'w' : 'e';
     }
+    if (x >= hx + 7 && x <= hx + 7.6 && ay <= 0.5 && z === hz) return 'g';   // 코 위 반짝
     if (x >= hx + 6.2 && x <= hx + 7.6 && ay <= 1.1 && z >= hz - 1 && z <= hz) return 'n';
     if (o.tongue && x >= hx + 4.8 && x <= hx + 6.6 && ay <= 0.8 && z >= hz - 4 && z <= hz - 3) return 'p';
-    if (z === hz - 1 && Math.abs(ay - 3.3) <= 0.6 && x >= hx + 2.8 && x <= hx + 4.6) return 'r';
+    if (z === hz - 1 && Math.abs(ay - 3.3) <= 0.9 && x >= hx + 2.8 && x <= hx + 4.6) return 'r';
     if (c3ell(x, ay, z, hx + 0.4, ey, hz - 1.4, 2.4, 1.4, 4.3)) return ay > ey + 0.4 ? 'D' : 'd';
     if (c3ell(x, y, z, hx + 5.2, 0, hz - 1.6, 2.4, 2.5, 1.9)) return 'l';
     if (c3ell(x, y, z, hx, 0, hz, 5.2, 5, 4.8)) return z >= hz - 2 ? 'b' : 's';
@@ -3890,6 +3891,10 @@ window.NBPix = (function () {
     var n = parseInt(hex.slice(1), 16), m = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
     return 'rgb(' + m(n >> 16) + ',' + m((n >> 8) & 255) + ',' + m(n & 255) + ')';
   }
+  function c3scale(col, k) {   // '#rrggbb' 또는 'rgb(r,g,b)' 색을 k배
+    var m = /(\d+),\s*(\d+),\s*(\d+)/.exec(col), v = m ? [+m[1], +m[2], +m[3]] : [1, 3, 5].map(function (i) { return parseInt(col.slice(i, i + 2), 16); });
+    return 'rgb(' + v.map(function (x) { return Math.max(0, Math.min(255, Math.round(x * k))); }).join(',') + ')';
+  }
   var c3slices = {};
   function c3getSlices(pose, f) {
     var key = pose + f; if (c3slices[key]) return c3slices[key];
@@ -3903,7 +3908,9 @@ window.NBPix = (function () {
         if (k === 'b' || k === 's') {   // 털: 아래 진한 갈색 → 위 밝은 갈색 (층마다 줄무늬가 생기지 않게 높이로만)
           var t = Math.max(0, Math.min(1, (z - 1) / (P.top - 3)));
           g.fillStyle = t < 0.5 ? c3mix(C3.s, C3.b, t * 2) : c3mix(C3.b, C3.h, (t - 0.5) * 2);
-        } else g.fillStyle = 'weprn'.indexOf(k) >= 0 ? C3[k] : c3shade(C3[k], 0.85 + 0.2 * Math.min(1, z / P.top));
+        } else g.fillStyle = 'weprng'.indexOf(k) >= 0 ? C3[k] : c3shade(C3[k], 0.85 + 0.2 * Math.min(1, z / P.top));
+        // 위가 비어 있는 털(머리·등 윗면)은 살짝 밝게: 위에서 빛이 비치는 느낌
+        if ('bsldD'.indexOf(k) >= 0 && !(z + 1 < C3H && P.at(i - C3N / 2 + 0.5, j - C3N / 2 + 0.5, z + 1, f))) g.fillStyle = c3scale(g.fillStyle, 1.08);
         g.fillRect(i, j, 1, 1);
       }
       list.push(any ? cv : null);
@@ -3922,6 +3929,15 @@ window.NBPix = (function () {
       if (!sl[z]) continue;
       g.save(); g.translate(33, 47 - z); g.scale(1, C3TILT); g.rotate(a); g.drawImage(sl[z], -C3N / 2, -C3N / 2); g.restore();
     }
+    // 가장자리 빛: 왼쪽·위 가장자리는 밝게, 오른쪽·아래 가장자리는 어둡게 (눈·코처럼 진한 점은 그대로)
+    var id = g.getImageData(0, 0, 66, 66), d = id.data, src = new Uint8ClampedArray(d);
+    var A = function (x, y) { return x < 0 || y < 0 || x > 65 || y > 65 ? 0 : src[(y * 66 + x) * 4 + 3]; };
+    for (var y = 0; y < 66; y++) for (var x = 0; x < 66; x++) {
+      var q = (y * 66 + x) * 4; if (!src[q + 3] || src[q] + src[q + 1] + src[q + 2] < 120) continue;
+      var kk = (!A(x, y - 1) || !A(x - 1, y)) ? 1.12 : ((!A(x, y + 1) || !A(x + 1, y)) ? 0.86 : 1);
+      if (kk !== 1) for (var c = 0; c < 3; c++) d[q + c] = Math.min(255, src[q + c] * kk);
+    }
+    g.putImageData(id, 0, 0);
     var sx = sil.getContext('2d'); sx.drawImage(spr, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = C3.k; sx.fillRect(0, 0, 66, 66);
     var o = out.getContext('2d');
     o.drawImage(sil, -1, 0); o.drawImage(sil, 1, 0); o.drawImage(sil, 0, -1); o.drawImage(sil, 0, 1); o.drawImage(spr, 0, 0);
