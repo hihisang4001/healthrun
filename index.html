@@ -1950,7 +1950,7 @@ window.NBPix = (function () {
   var MODE = HAS_GAS ? 'gas' : (CFG ? 'api' : (IS_LOCAL ? 'demo' : 'setup'));
   if (!HAS_GAS && location.hash === '#setup') MODE = 'setup';
   var KEY = CFG ? CFG.key : '';
-  var APP_VER = '134';   // sw.js의 VERSION(nb-v43)과 같은 숫자로 맞춘다
+  var APP_VER = '135';   // sw.js의 VERSION(nb-v43)과 같은 숫자로 맞춘다
   if (document.getElementById('verInfo')) document.getElementById('verInfo').textContent = '화면 ' + APP_VER;   // 공기계가 새 화면을 받았는지 확인용
   // 가까운 곳부터 출발하는 기본 코스 (누적 km, 어림값). 실제 코스는 구글 시트 [코스] 탭이 정한다.
   // 거점 사이 60~90km 안팎: 하루 20~30km씩 주 3회면 대략 일주일에 거점 하나. 제주는 배를 타고 간다
@@ -5839,32 +5839,29 @@ window.NBPix = (function () {
     }).join('') + '</div><div class="aw-actions"><button type="button" id="awPrint">' + label + ' 스티커 인쇄</button>' +
       '<small>원형 40mm 라벨지(A4 4칸 × 6줄). 처음에는 보통 종이에 시험 인쇄해서 라벨지 위에 겹쳐 보세요.</small></div>';
   }
-  // 스티커 그림: 상마다 다른 초코 (그날 착장과 상관없이)
-  function awardDog(kind) {
-    var c = kind === 'perfect' ? outfitCanvas(0, false, '', 'sit') : kind === 'grow' ? outfitCanvas(0, false, 'sprout', 'sit')
-      : kind === 'passion' ? outfitCanvas(1, false, 'crown', 'run') : outfitCanvas(1, false, '', 'run');
-    return c.toDataURL();
-  }
+  // 스티커 그림: 상마다 다른 도트 초코 그림(sticker/*.jpg, 흰 바탕, GPT 이미지 생성). 인쇄 창은 빈 창이라 절대 주소로 넘긴다
+  function awardImg(k) { return new URL('sticker/' + k + '.jpg', location.href).href; }
   function printAwardStickers() {
     var ym = T.awMonth, label = +ym.slice(5, 7) + '월', res = calcAwards(ym), items = [];
-    var img = { perfect: awardDog('perfect'), tier: awardDog('tier'), grow: awardDog('grow'), passion: awardDog('passion') };
     res.forEach(function (R) {
-      R.perfect.forEach(function (r) { items.push({ n: r.p.name, a: '꼬박꼬박상', c: '#2E7D4F', i: img.perfect }); });
-      AW_TIER.forEach(function (t, i) { R.tiers[i].forEach(function (r) { items.push({ n: r.p.name, a: '바퀴 ' + t.name + '메달', c: t.col, i: img.tier }); }); });
-      R.passion.forEach(function (r) { items.push({ n: r.p.name, a: '열정 러너상', c: '#D2412E', i: img.passion }); });
-      R.grow.forEach(function (r) { items.push({ n: r.p.name, a: '무럭무럭상', c: '#4CAF50', i: img.grow }); });
+      R.perfect.forEach(function (r) { items.push({ n: r.p.name, a: '꼬박꼬박상', c: '#2E7D4F', i: awardImg('perfect') }); });
+      AW_TIER.forEach(function (t, i) { R.tiers[i].forEach(function (r) { items.push({ n: r.p.name, a: '바퀴 ' + t.name + '메달', c: t.col, i: awardImg('tier-' + t.k) }); }); });
+      R.passion.forEach(function (r) { items.push({ n: r.p.name, a: '열정 러너상', c: '#D2412E', i: awardImg('passion') }); });
+      R.grow.forEach(function (r) { items.push({ n: r.p.name, a: '무럭무럭상', c: '#4CAF50', i: awardImg('grow') }); });
     });
     if (!items.length) { alert(label + '에는 받을 친구가 아직 없어요.'); return; }
     var w = window.open('', '_blank'); if (!w) { alert('팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.'); return; }
     var cells = items.map(function (it) {
-      return '<div class="st" style="border-color:' + it.c + ';@POS@"><div class="m" style="color:' + it.c + '">' + label + '</div><img src="' + it.i + '" alt=""><div class="a" style="color:' + it.c + '">' + esc(it.a) + '</div><div class="n">' + esc(it.n) + '</div></div>';
+      return '<div class="st" style="--c:' + it.c + ';@POS@"><img src="' + it.i + '" alt=""><div class="rb"><div class="a">' + label + ' ' + esc(it.a) + '</div><div class="n">' + esc(it.n) + '</div></div></div>';
     });
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + label + ' 달리기 시상 스티커</title><style>' +
       '@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans KR",sans-serif}' +
       '.bar{padding:10px 14px;font-size:14px;background:#F2F5F0;border-bottom:1px solid #ccc}.bar input{width:4.5em}.bar button{font-size:14px;padding:4px 12px;margin-left:8px}' +
       '.sheet{width:210mm;height:297mm;position:relative;page-break-after:always;overflow:hidden}' +
-      '.st{position:absolute;width:40mm;height:40mm;border-radius:50%;border:1.6mm solid;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.05}' +
-      '.st .m{font-weight:900;font-size:3.4mm}.st img{width:21mm;image-rendering:pixelated;margin:-1mm 0 .6mm}.st .a{font-weight:900;font-size:3.3mm;white-space:nowrap}.st .n{font-weight:700;font-size:3.2mm;margin-top:.5mm;white-space:nowrap}' +
+      '.st{position:absolute;width:40mm;height:40mm;border-radius:50%;border:1.3mm solid var(--c);overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff 55%,color-mix(in srgb,var(--c) 14%,#fff));-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.st img{position:absolute;left:50%;top:41%;width:35mm;transform:translate(-50%,-50%);mix-blend-mode:multiply}' +
+      '.st .rb{position:absolute;bottom:2.6mm;left:50%;transform:translateX(-50%);background:var(--c);color:#fff;border-radius:2mm;padding:.5mm 2.2mm .7mm;text-align:center;line-height:1.1;white-space:nowrap}' +
+      '.st .a{font-weight:900;font-size:2.9mm}.st .n{font-weight:800;font-size:3.1mm}' +
       '@media print{.bar{display:none}}</style></head><body>' +
       '<div class="bar">왼쪽 여백 <input id="ml" type="number" step="0.5" value="14.5">mm · 위 여백 <input id="mt" type="number" step="0.5" value="14.75">mm · 가로 간격 <input id="px" type="number" step="0.5" value="47">mm · 세로 간격 <input id="py" type="number" step="0.5" value="45.5">mm' +
       '<button onclick="lay()">다시 맞추기</button><button onclick="print()">인쇄</button> <small>(라벨지 칸 위치에 맞게 숫자를 바꾸세요. 인쇄 설정에서 배율 100%·여백 없음)</small></div><div id="pages"></div>' +
