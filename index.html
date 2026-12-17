@@ -856,6 +856,17 @@ tr:last-child td { border-bottom: 0; }
   .sheet { grid-template-columns: repeat(2, 85mm); gap: 1.5mm 6mm; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* 트랙 밖에서 교사가 확인하는 기록 상태와 학년도 선택 */
+#syncSummary { margin:6px 0; color:var(--ink-soft); font-size:13px; line-height:1.5; }
+#reviewBox, #tYearNote { margin:12px 0; border:1px solid #e9b859; border-radius:12px; background:#fff7df; color:#6f4302; padding:12px 14px; font-size:14px; line-height:1.55; }
+#reviewList { white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; }
+#retrySync, #refreshCheck, #tYear { padding:8px 12px; border-radius:10px; font:inherit; font-weight:700; color:var(--ink); background:#fff; border:1px solid #C8D5CF; cursor:pointer; }
+#retrySync { color:#8c3600; background:#fff8ea; }
+#tYear, #tLifetime { font-size:14px; }
+#tLifetime { color:var(--ink-soft); font-weight:700; }
+#tAtt td.na { color:#89918d; background:#f0f2f1; }
+#cfgKey { letter-spacing:.06em; }
+@media(max-width:650px){ .topbar { flex-wrap:wrap; gap:5px; } .t-head { flex-wrap:wrap; } }
 </style>
 </head>
 <body>
@@ -872,15 +883,15 @@ tr:last-child td { border-bottom: 0; }
 <section id="v-setup" hidden>
   <div class="wrap">
     <form class="start" id="cfgForm" novalidate>
-      <h1>처음 한 번,<br>구글 시트와 연결해요</h1>
-      <p class="lead">이 기기에 한 번만 입력하면 다음부터는 바로 체크 화면이 열려요.</p>
+      <h1>아침 건강달리기 연결</h1>
+      <p class="lead">구글 시트 [설정] 탭의 접속 코드를 입력해 주세요.</p>
       <label class="field" for="cfgApi">
         <span>웹 앱 주소</span>
         <input id="cfgApi" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
       </label>
       <label class="field" for="cfgKey">
-        <span>접속 코드 (시트 [설정] 탭)</span>
-        <input id="cfgKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 3f9a1c7b">
+        <span>접속 코드</span>
+        <input id="cfgKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="접속 코드를 입력하세요">
       </label>
       <button type="submit" class="go" id="cfgSave">연결하기</button>
       <div id="cfgMsg" hidden></div>
@@ -907,6 +918,14 @@ tr:last-child td { border-bottom: 0; }
         <span id="queueInfo"></span>
         <button type="button" class="linkbtn" id="cfgLink" hidden>연결 설정 바꾸기</button>
         <span id="verInfo"></span>
+        <button type="button" id="refreshCheck">명단 새로 고침</button>
+        <button type="button" id="retrySync" hidden>저장 재시도</button>
+      </div>
+      <p id="syncSummary" hidden></p>
+      <div id="reviewBox" role="status" hidden>
+        <strong>기기에 남은 기록을 확인해 주세요.</strong>
+        <div id="reviewList"></div>
+        [명단]과 [기록]을 확인한 뒤 저장을 다시 시도하세요. 확인 전까지 이 기기에 보관해요.
       </div>
 
       <!-- 교사용 정보: 오늘 날씨(강당 자동 선택) + 전국 일주 -->
@@ -1005,10 +1024,10 @@ tr:last-child td { border-bottom: 0; }
         <div class="side-stats">
           <div class="stat" id="sTodayCard"><span class="shine" aria-hidden="true"></span><span class="ribbon">신기록!</span><div class="lbl">오늘</div><div class="val num" id="sToday">0<small>바퀴</small></div><div class="sub" id="sTodaySub"></div><canvas class="recfx" id="sRecFx" aria-hidden="true"></canvas></div>
           <div class="stat"><div class="lbl">이번 주</div><div class="val num" id="sWeek">0<small>바퀴</small></div></div>
-          <div class="stat"><div class="lbl">지금까지</div><div class="val num" id="sTotal">0<small>바퀴</small></div></div>
+          <div class="stat"><div class="lbl">올해</div><div class="val num" id="sTotal">0<small>바퀴</small></div></div>
         </div>
         <div class="kmcard">
-          <div class="q">우리 내북초가 지금까지 달린 거리는?</div>
+          <div class="q">우리 내북초가 올해 달린 거리는?</div>
           <div class="a num" id="sKm">0<small>km</small></div>
         </div>
         <div class="side-card">
@@ -1055,11 +1074,14 @@ tr:last-child td { border-bottom: 0; }
   <div class="wrap">
     <div class="t-head">
       <h1>교사용 현황판</h1>
+      <select id="tYear" aria-label="조회 학년도"></select>
+      <span id="tLifetime"></span>
       <span class="upd" id="tUpdated"></span>
       <button type="button" class="t-btn" id="tReload">새로 고침</button>
       <a class="t-btn pri" href="#tv" id="tvLink">학생용 현황판 →</a>
     </div>
     <div class="t-msg" id="tMsg" hidden></div>
+    <div id="tYearNote" hidden></div>
 
     <div id="tBody" hidden>
       <!-- 오늘 운영 점검 (기간 버튼과 상관없이 항상 오늘) -->
@@ -1086,7 +1108,7 @@ tr:last-child td { border-bottom: 0; }
         <button type="button" data-p="month">이번 달</button>
         <button type="button" data-p="sem1">1학기</button>
         <button type="button" data-p="sem2">2학기</button>
-        <button type="button" data-p="all">전체</button>
+        <button type="button" data-p="all">학년도 전체</button>
         <span class="rng" id="tRange"></span>
       </div>
 
@@ -1118,6 +1140,7 @@ tr:last-child td { border-bottom: 0; }
           <span><i style="background:#FDE2DF;border:1px solid #F0A79E"></i>결석</span>
           <span><i style="background:#FFF4C2;border:1px solid #E6CF6A"></i>기타 (출석부에 직접 적은 말)</span>
           <span><i style="background:#EBE3F8;border:1px solid #B9A3E3"></i>강당에서 달림</span>
+          <span>— 참여 기간 밖</span>
           <span><b class="plc t">운</b> 운동장 <b class="plc g">강</b> 강당 (날짜 아래)</span>
         </div>
         <div class="att-scroll" id="tAttBox"><table class="att" id="tAtt"></table></div>
@@ -1944,13 +1967,16 @@ window.NBPix = (function () {
   'use strict';
 
   var HAS_GAS = !!(typeof google !== 'undefined' && google.script && google.script.run);
-  // 바깥 주소(카메라용)에 올렸을 때: 구글 웹 앱 주소와 접속 코드를 기기에 기억해 둔다
-  var CFG = HAS_GAS ? null : loadCfg();
   var IS_LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  var MODE = HAS_GAS ? 'gas' : (CFG ? 'api' : (IS_LOCAL ? 'demo' : 'setup'));
-  if (!HAS_GAS && location.hash === '#setup') MODE = 'setup';
+  var CFG = HAS_GAS ? null : loadCfg();
+  var MODE = HAS_GAS ? 'gas' : CFG ? 'api' : IS_LOCAL ? 'demo' : 'setup';
   var KEY = CFG ? CFG.key : '';
-  var APP_VER = '135';   // sw.js의 VERSION(nb-v43)과 같은 숫자로 맞춘다
+  var APP_VER = '136';  // sw.js의 VERSION과 일치
+  var configMode = MODE === 'setup' || (MODE === 'api' && location.hash === '#setup');
+  function canCheck() { return !configMode && !HAS_GAS; }
+  function allowedView(view) {
+    return ['board', 'cards', 'tv'].indexOf(view) >= 0 || (view === 'check' && !HAS_GAS);
+  }
   if (document.getElementById('verInfo')) document.getElementById('verInfo').textContent = '화면 ' + APP_VER;   // 공기계가 새 화면을 받았는지 확인용
   // 가까운 곳부터 출발하는 기본 코스 (누적 km, 어림값). 실제 코스는 구글 시트 [코스] 탭이 정한다.
   // 거점 사이 60~90km 안팎: 하루 20~30km씩 주 3회면 대략 일주일에 거점 하나. 제주는 배를 타고 간다
@@ -1970,10 +1996,43 @@ window.NBPix = (function () {
 
   /* ── 저장소 (브라우저 안) ── */
   function load(k, d) { try { var x = localStorage.getItem(k); return x ? JSON.parse(x) : d; } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function loadCfg() {
     var c = load('nb_cfg', null);
     return c && c.api && c.key ? c : null;
+  }
+
+  function forgetPrivateData() {
+    ['nb_init','nb_roster','nb_snap','nb_last','nb_confirmed','nb_lastsave','nb_sync_stats'].forEach(function (k) { localStorage.removeItem(k); });
+  }
+  function rememberAccess(api, key) {
+    queue = readQueue();
+    if (storageFault) throw new Error('저장 공간을 확인해 주세요. 연결은 변경하지 않았어요.');
+    var previous = CFG ? CFG.api : load('nb_api', '');
+    if (queue.length && previous !== api) throw new Error('대기 기록이 있어요. 기존 웹 앱 주소로 먼저 연결하세요.');
+    if (!CFG || CFG.api !== api || CFG.key !== key) forgetPrivateData();
+    localStorage.setItem('nb_api', JSON.stringify(api));
+    localStorage.setItem('nb_cfg', JSON.stringify({ api: api, key: key }));
+  }
+  function expiredAccess(err) {
+    return /접속 코드/.test(String(err && err.message || err));
+  }
+  function requireSetup(msg) {
+    if (S.running) stopRun();
+    // 다른 탭에서 새로 연결한 기기 정보는 유지한다.
+    try {
+      var current = load('nb_cfg', null);
+      if (current && CFG && current.api === CFG.api && current.key === CFG.key) {
+        localStorage.setItem('nb_api', JSON.stringify(CFG.api));
+        localStorage.removeItem('nb_cfg');
+        forgetPrivateData();
+      }
+    } catch (e) {}
+    KEY = ''; configMode = true;
+    S.roster = []; S.byId = {}; S.today = {}; S.totals = {};
+    if ($('tDlg').open) $('tDlg').close();
+    initSetup();
+    if (msg) { $('cfgMsg').hidden = false; $('cfgMsg').className = 'err'; $('cfgMsg').textContent = msg; }
   }
 
   /* ── 서버 호출 ── */
@@ -1995,10 +2054,9 @@ window.NBPix = (function () {
   }
   function apiCall(api, key, fn, args) {
     // text/plain 으로 보내야 구글이 막지 않는다.
-    // 와이파이가 약해 응답이 안 오면 12초 뒤 포기한다(화면이 멈춘 채 기다리지 않게).
-    // 현황판처럼 시트를 통째로 읽는 요청은 구글이 처음 깨어날 때 10초 넘게 걸리기도 해서 30초까지 기다린다.
+    // 저장 잠금 대기 16초보다 여유를 두고, 실패한 요청은 같은 기록 번호로 재시도한다.
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, fn === 'record' || fn === 'getInit' ? 12000 : 30000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
     var clear = function () { if (timer) clearTimeout(timer); };
     return fetch(api, { method: 'POST', body: JSON.stringify({ key: key, action: fn, args: args || [] }), signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { return r.json(); })
@@ -2008,10 +2066,7 @@ window.NBPix = (function () {
 
   function km(m, digits) { return (m / 1000).toFixed(digits == null ? 1 : digits); }
   function fmtKm(m) { var v = m / 1000; return v >= 100 ? Math.round(v).toLocaleString('ko-KR') : v.toFixed(1); }
-  function todayStr() {
-    var d = new Date(); var p = function (n) { return ('0' + n).slice(-2); };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  }
+  function todayStr() { return dayKST(Date.now()); }
   function jong(w) { var c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 0; }
   function josa(w, withJong, noJong) { return w + (jong(w) ? withJong : noJong); }
   function josaRo(w) { var j = jong(w); return w + (j && j !== 8 ? '으로' : '로'); }
@@ -2020,7 +2075,9 @@ window.NBPix = (function () {
 
   /* ── 화면 전환 ── */
   function show(view) {
-    if (['check', 'board', 'cards', 'tv'].indexOf(view) < 0) view = 'check';
+    if (configMode) return;
+    if (!allowedView(view)) view = HAS_GAS ? 'board' : 'check';
+    if (S.running && view !== 'check') { stopRun(); }
     S.view = view;
     var tv = view === 'tv';
     if (!tv) closeFullMap();
@@ -2029,6 +2086,7 @@ window.NBPix = (function () {
     var section = tv ? 'board' : view === 'board' ? 'teach' : view;
     ['check', 'board', 'teach', 'cards'].forEach(function (v) { $('v-' + v).hidden = v !== section; });
     Array.prototype.forEach.call(document.querySelectorAll('.topbar a'), function (a) {
+      a.hidden = !allowedView(a.getAttribute('data-view'));
       a.classList.toggle('on', a.getAttribute('data-view') === view);
     });
     if (view === 'check' && location.hash !== '#checkdemo') initCheck();
@@ -2045,62 +2103,174 @@ window.NBPix = (function () {
     if (S.view !== 'tv' || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
     document.documentElement.requestFullscreen().then(function () { setTimeout(layoutBoard, 300); }, function () {});
   });
-  function setLinks(url) {
-    if (!url || MODE !== 'gas') return;
-    S.url = url;
-    Array.prototype.forEach.call(document.querySelectorAll('.topbar a'), function (a) {
-      a.href = url + '?view=' + a.getAttribute('data-view') + '&key=' + encodeURIComponent(KEY);
-      a.target = '_top';
-    });
-    $('tvLink').href = url + '?view=tv&key=' + encodeURIComponent(KEY);
-    $('tvLink').target = '_top';
+  function setLinks() {
+    // 동일한 문서 안에서만 화면을 바꾼다. 접속 코드는 주소에 넣지 않는다.
+    $('tvLink').href = '#tv';
   }
-
-  /* ════════ 처음 설정 (바깥 주소에서 한 번) ════════ */
-  var setupReady = false;
+  var setupReady = false, gasView = 'board';
   function initSetup() {
+    if (S.running) stopRun();
+    configMode = true;
     $('demoNote').hidden = true;
     ['check', 'board', 'teach', 'cards'].forEach(function (v) { $('v-' + v).hidden = true; });
     $('topbar').hidden = true;
+    document.body.classList.remove('tv');
     $('v-setup').hidden = false;
-    // 이미 연결된 기기에서는 접속 코드를 가린다 (아이들이 눌러 볼 수 있으니까)
-    if (CFG) { $('cfgApi').value = CFG.api; $('cfgKey').value = CFG.key; $('cfgKey').type = 'password'; }
+    $('cfgKey').value = '';
+    $('cfgApi').parentNode.hidden = HAS_GAS;
+    if (!HAS_GAS) $('cfgApi').value = CFG ? CFG.api : load('nb_api', '');
+    if (queue.length) {
+      $('cfgMsg').hidden = false;
+      $('cfgMsg').textContent = '이 기기에 저장 대기 ' + queue.length + '건이 있어요. 기존 주소와 접속 코드로 연결해 주세요.';
+    }
     if (setupReady) return;
     setupReady = true;
     $('cfgForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var api = $('cfgApi').value.trim(), key = $('cfgKey').value.trim();
-      var msg = $('cfgMsg');
-      // 개인 계정: /macros/s/…/exec, 학교(워크스페이스) 계정: /a/macros/도메인/s/…/exec
-      if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/.+\/exec$/.test(api)) {
+      var api = $('cfgApi').value.trim(), key = $('cfgKey').value.trim(), msg = $('cfgMsg');
+      function fail(err) {
+        $('cfgSave').disabled = false;
         msg.hidden = false; msg.className = 'err';
-        msg.textContent = '웹 앱 주소는 https://script.google.com/ 으로 시작하고 /exec 로 끝나야 해요. 배포 화면의 "웹 앱 URL"을 그대로 복사해 주세요.';
-        return;
+        var m = String(err && err.message || err);
+        msg.textContent = /접속|명단|대기 기록|설정|저장 공간|버전/.test(m) ? m : '연결하지 못했어요. 인터넷 연결과 웹 앱 주소를 확인해 주세요.';
       }
+      if (!HAS_GAS && !/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[\w-]+\/exec$/.test(api)) {
+        fail('설정에서 https://script.google.com/ 으로 시작하고 /exec 로 끝나는 웹 앱 주소를 입력하세요.'); return;
+      }
+      if (!key) { fail('접속 코드를 입력하세요.'); return; }
       msg.hidden = false; msg.className = 'okmsg'; msg.textContent = '연결 확인 중…';
       $('cfgSave').disabled = true;
-      apiCall(api, key, 'getRoster', []).then(function (d) {
-        save('nb_cfg', { api: api, key: key });
-        msg.textContent = '연결됐어요! 명단 ' + (d.roster || []).length + '명. 체크 화면으로 이동해요.';
-        setTimeout(function () { location.hash = '#check'; location.reload(); }, 1200);
-      }, function (err) {
-        $('cfgSave').disabled = false;
-        msg.className = 'err';
-        var m = String(err && err.message || err);
-        msg.textContent = m.indexOf('접속 코드') >= 0 ? '접속 코드가 맞지 않아요. 시트 [설정] 탭의 코드를 다시 확인해 주세요.'
-          : '연결하지 못했어요. 웹 앱 배포의 "액세스 권한"이 "모든 사용자"인지, 주소가 맞는지 확인해 주세요.';
-      });
+      if (HAS_GAS) KEY = key;
+      (HAS_GAS ? call('getAccess') : apiCall(api, key, 'getAccess', [])).then(function (d) {
+        if (!d || d.protocol !== 136) throw new Error('서버 버전을 확인해 주세요.');
+        if (HAS_GAS) {
+          configMode = false; $('v-setup').hidden = true; $('cfgKey').value = '';
+          $('topbar').hidden = false; $('cfgSave').disabled = false;
+          show(gasView); return;
+        }
+        rememberAccess(api, key);
+        msg.textContent = '연결했어요.';
+        var next = location.hash.slice(1);
+        history.replaceState(null, '', '#' + (allowedView(next) ? next : 'check'));
+        location.reload();
+      }).catch(fail);
     });
   }
+  function changeConnection() {
+    queue = readQueue();
+    if (storageFault || S.running || syncing) { alert('체크를 끝내고 전송을 마친 뒤 다시 시도해 주세요.'); return; }
+    location.hash = 'setup'; location.reload();
+  }
 
-  /* ════════ 체크 ════════ */
-  var queue = load('nb_queue', []);
-  var checkReady = false;
+  /* 한 건씩 별도 키에 먼저 저장한다. 전송 도중의 새 체크를 예전 응답으로 지우지 않는다. */
+  var Q_PREFIX = 'nb_check_item:', storageFault = '', queue = [], checkReady = false;
+  var syncing = false, lastSyncOk = true, lastSyncError = '', syncFailures = 0, nextSyncAt = 0;
+  var syncStats = { date: todayStr(), duplicate: 0, known: 0, added: 0 };
+  function queueKey(q) { return Q_PREFIX + q.uid; }
+  function readQueue() {
+    if (MODE === 'demo' || HAS_GAS) return queue;
+    var list = [], legacy;
+    try {
+      legacy = JSON.parse(localStorage.getItem('nb_queue') || '[]');
+      if (!Array.isArray(legacy)) throw new Error();
+      legacy.forEach(function (q) {
+        if (!q || !q.uid) throw new Error();
+        var prior = localStorage.getItem(queueKey(q));
+        if (prior) {
+          var prev = JSON.parse(prior);
+          if (prev.ts !== q.ts || prev.id !== q.id || prev.place !== q.place) throw new Error();
+        } else localStorage.setItem(queueKey(q), JSON.stringify(q));
+      });
+      if (legacy.length) localStorage.removeItem('nb_queue');
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(Q_PREFIX) !== 0) continue;
+        var raw = localStorage.getItem(k);
+        if (raw == null) continue;
+        var item = JSON.parse(raw);
+        if (!item || !item.uid || queueKey(item) !== k) throw new Error();
+        list.push(item);
+      }
+      storageFault = '';
+      return list.sort(function (a, b) { return a.ts - b.ts; });
+    } catch (e) {
+      storageFault = '기기 저장소를 읽지 못했어요. 기존 자료를 지우지 말고 선생님께 알려 주세요.';
+      return queue;
+    }
+  }
+  function storeItem(item) {
+    if (MODE === 'demo') {
+      queue = queue.filter(function (q) { return q.uid !== item.uid; }).concat([item]);
+      return;
+    }
+    localStorage.setItem(queueKey(item), JSON.stringify(item));
+  }
+  function removeItem(q) {
+    if (MODE === 'demo') queue = queue.filter(function (p) { return q.uid !== p.uid; });
+    else localStorage.removeItem(queueKey(q));
+  }
+  function pendingRefs() {
+    return queue.filter(function (q) { return !q.review; }).slice(0, 5000).map(function (q) {
+      return { uid: q.uid, ts: q.ts, id: q.id };
+    });
+  }
+  function readStats() {
+    var saved = MODE === 'demo' ? null : load('nb_sync_stats', null);
+    if (saved && saved.date === todayStr()) syncStats = saved;
+    if (syncStats.date !== todayStr()) syncStats = { date: todayStr(), duplicate: 0, known: 0, added: 0 };
+  }
+  function enqueueCheck(q) {
+    queue = readQueue();
+    if (storageFault) return false;
+    try {
+      storeItem(q); S.failedScan = '';
+      if (MODE !== 'demo') queue.push(q);
+      return true;
+    } catch (e) {
+      S.failedScan = '저장하지 못한 체크가 있어요. 공간을 확인하고 다시 찍어 주세요.';
+      updatePill(); updateQueueInfo();
+      return false;
+    }
+  }
+  // 다른 화면을 연 기기에도 이전 버전에서 아직 보내지 못한 기록이 있을 수 있다.
+  queue = readQueue();
+  function dayKST(ms) { return new Date(ms + 32400000).toISOString().slice(0, 10); }
+  function yearKST(day) { return +day.slice(0, 4) - (day.slice(5, 7) < '03' ? 1 : 0); }
+  function emptyToday() { return { n: 0, m: 0, start: false, last: 0, tn: 0, gn: 0 }; }
 
+  /** 서버 스냅샷을 복사해 미전송 항목만 합산한다. 이전 합계를 다시 더하지 않는다. */
+  function projectChecks(d, pending, day) {
+    var sameYear = yearKST(d.todayDate) === yearKST(day);
+    var totals = sameYear ? Object.assign({}, d.totals || {}) : {};
+    var today = d.todayDate === day ? JSON.parse(JSON.stringify(d.today || {})) : {};
+    var seen = Object.create(null), earlier = Object.assign({}, d.earlier || {});
+    (d.known || []).forEach(function (uid) { seen[uid] = true; });
+    pending.slice().sort(function (a, b) { return a.ts - b.ts; }).forEach(function (q) {
+      if (q.review || seen[q.uid] || typeof q.ts !== 'number' || !isFinite(q.ts) || Math.abs(q.ts) > 8640000000000000 - 32400000) return;
+      seen[q.uid] = true;
+      var dt = dayKST(q.ts), gym = q.place === '강당';
+      if (dt > day || yearKST(dt) !== yearKST(day)) return;
+      var m = gym ? d.settings.gymM : d.settings.trackM;
+      if (dt === day) {
+        var t = today[q.id] || (today[q.id] = emptyToday());
+        if (t.last && Math.abs(q.ts - t.last) < d.settings.dedupeSec * 1000) return;
+        if (t.n === 0) { m = 0; t.start = true; }
+        else if (gym) t.gn = (t.gn || 0) + 1;
+        else t.tn = (t.tn || 0) + 1;
+        t.n++; t.m += m; t.last = Math.max(t.last || 0, q.ts);
+      } else {
+        var k = dt + '|' + q.id;
+        if (q.first === true || (!earlier[k] && q.first !== false)) m = 0;
+        earlier[k] = true;
+      }
+      totals[q.id] = (totals[q.id] || 0) + m;
+    });
+    return { totals: totals, today: today, otherM: sameYear ? d.otherM || 0 : 0 };
+  }
   function initCheck() {
     if (checkReady) return;
     checkReady = true;
-    S.lastCounted = load('nb_last', {});
+    S.lastCounted = {};
     // 마지막으로 고른 장소를 기억 (강당 날 바꾸는 걸 잊지 않게 실행 화면에도 크게 보여 준다)
     S.place = load('nb_place', '운동장') === '강당' ? '강당' : '운동장';
     $('placeTrack').setAttribute('aria-pressed', S.place === '운동장' ? 'true' : 'false');
@@ -2117,23 +2287,66 @@ window.NBPix = (function () {
       showErr('휴대폰 날짜가 ' + new Date().toLocaleDateString('ko-KR') + '로 되어 있어요. 설정에서 날짜와 시간을 "자동"으로 맞춰 주세요.');
     }
 
-    // 저장해 둔 명단이 있으면 먼저 그걸로 시작 버튼을 연다 (와이파이가 약해도 기다리지 않게)
-    var cached = MODE === 'demo' ? null : load('nb_init', null);
-    if (cached) applyInit(cached, true);
+    // 인터넷 연결 전에도 마지막으로 확인된 명단과 이 기기의 대기 기록으로 시작할 수 있다.
+    var cached = MODE === 'demo' ? null : load('nb_confirmed', null);
+    if (cached && cached.protocol === 136 && cached.todayDate && yearKST(cached.todayDate) === yearKST(todayStr())) {
+      applyInit(cached, true);
+      $('rosterInfo').textContent += ' · 기기 보관본';
+    }
+    $('retrySync').addEventListener('click', retryReviews);
+    $('refreshCheck').addEventListener('click', fetchInit);
+    fetchInit();
+  }
+  function fetchInit() {
+    if (S.initPending || syncing || !canCheck()) return;
     S.initPending = true;
-    call('getInit').then(function (d) {
+    queue = readQueue();
+    call('getInit', [pendingRefs()]).then(function (d) {
       applyInit(d, false);
-    }, function () {
-      if (cached) {
-        $('rosterInfo').textContent = '명단 ' + S.roster.length + '명 (인터넷 없이 저장해 둔 명단)';
+      showErr('');
+    }).catch(function (err) {
+      if (expiredAccess(err)) { requireSetup(err.message); return; }
+      if (S.confirmed) {
+        $('rosterInfo').textContent = '명단 ' + S.roster.length + '명 · 기기 보관본';
+        showErr('서버 확인 대기 중이에요. 이 기기에 저장한 명단을 사용해요.');
       } else {
-        showErr('명단을 불러오지 못했어요. 와이파이 되는 곳에서 한 번 열어 주세요.');
+        showErr('명단을 불러오지 못했어요. 인터넷과 서버 버전을 확인한 뒤 명단을 다시 받아 주세요.');
         $('goBtn').textContent = '명단 없음';
       }
     }).then(function () {
       S.initPending = false;
-      sync();   // 명단을 받은 뒤에 저장을 시작해야 숫자가 두 번 세어지지 않는다
+      sync();
     });
+  }
+  function requireSnapshot(d) {
+    if (!d || (MODE !== 'demo' && d.protocol !== 136) || !d.todayDate || !Array.isArray(d.roster) || !d.settings || !d.today || !d.totals) {
+      throw new Error('서버 버전 또는 기록 응답을 확인해 주세요.');
+    }
+  }
+  function applyInit(d, fromCache) {
+    requireSnapshot(d);
+    S.confirmed = d;
+    S.settings = d.settings;
+    S.roster = d.roster.filter(function (p) { return inPeriod(p, todayStr()); });
+    S.byId = Object.create(null);
+    S.roster.forEach(function (p) { S.byId[p.id] = p; });
+    S.route = Array.isArray(d.route) ? d.route : DEFAULT_ROUTE.map(function (r) { return { name: r[0], km: r[1] }; });
+    queue = readQueue();
+    var day = todayStr(), view = projectChecks(d, queue, day);
+    S.todayDate = day; S.today = view.today; S.totals = view.totals; S.otherM = view.otherM;
+    S.lastCounted = {};
+    Object.keys(S.today).forEach(function (id) { S.lastCounted[id] = S.today[id].last || 0; });
+    if (!fromCache && MODE !== 'demo' && !save('nb_confirmed', d)) {
+      storageFault = '명단 저장 공간이 부족해요. 기기를 확인해 주세요.';
+    }
+    $('trackLbl').textContent = '한 바퀴(' + S.settings.trackM + 'm)마다 체크';
+    $('gymLbl').textContent = '5바퀴(' + S.settings.gymM + 'm)마다 체크';
+    $('rosterInfo').textContent = '명단 ' + S.roster.length + '명';
+    $('goBtn').disabled = S.roster.length === 0 || !!storageFault;
+    $('goBtn').textContent = S.roster.length ? '체크 시작' : '명단이 비어 있어요';
+    if (S.running) renderToday();
+    if (window.nbStartTrip) window.nbStartTrip();
+    updatePill(); updateQueueInfo();
   }
 
   /* 끝내기: 2초 동안 눌러야 멈춘다 (아이들이 실수로 누르지 않게) */
@@ -2151,49 +2364,6 @@ window.NBPix = (function () {
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
-  function applyInit(d, fromCache) {
-    if (!fromCache) save('nb_init', d);
-    setLinks(d.url);
-    S.roster = d.roster || [];
-    S.byId = {};
-    S.roster.forEach(function (p) { S.byId[p.id] = p; });
-    S.settings = d.settings || S.settings;
-    // 코스: 서버가 보내 주면 그것, 예전 서버 코드라 없으면 기본 코스
-    S.route = (d.route && d.route.length >= 2) ? d.route
-      : DEFAULT_ROUTE.map(function (r) { return { name: r[0], km: r[1] }; });
-    var snap = fromCache ? load('nb_snap', null) : null;
-    if (snap) {
-      // 인터넷 없이 다시 열었을 때: 마지막으로 이 기기에서 본 숫자 그대로 이어 간다
-      S.totals = snap.totals || {};
-      S.todayDate = todayStr();
-      S.today = snap.date === S.todayDate ? (snap.today || {}) : {};
-    } else {
-      S.totals = d.totals || {};
-      S.todayDate = d.todayDate || todayStr();
-      S.today = d.todayDate === todayStr() ? (d.today || {}) : {};
-      // 아직 서버에 안 올라간 대기 기록도 반영 (그날 첫 체크는 출발이라 거리 0)
-      queue.forEach(function (q) {
-        if (new Date(q.ts).toDateString() !== new Date().toDateString()) {
-          S.totals[q.id] = (S.totals[q.id] || 0) + (q.place === '강당' ? S.settings.gymM : S.settings.trackM);
-          return;
-        }
-        var t = S.today[q.id] || (S.today[q.id] = { n: 0, m: 0, start: false, last: 0 });
-        var m = t.n === 0 ? 0 : (q.place === '강당' ? S.settings.gymM : S.settings.trackM);
-        if (t.n === 0) t.start = true;
-        S.totals[q.id] = (S.totals[q.id] || 0) + m;
-        t.n++; t.m += m; t.last = Math.max(t.last || 0, q.ts);
-      });
-    }
-    saveSnap();
-    $('trackLbl').textContent = '한 바퀴(' + S.settings.trackM + 'm)마다 체크';
-    $('gymLbl').textContent = '5바퀴(' + S.settings.gymM + 'm)마다 체크';
-    $('rosterInfo').textContent = '명단 ' + S.roster.length + '명';
-    $('goBtn').disabled = S.roster.length === 0;
-    $('goBtn').textContent = S.roster.length ? '체크 시작' : '명단이 비어 있어요';
-    try { if (window.nbStartTrip) window.nbStartTrip(); } catch (e) {}
-  }
-
-  function saveSnap() { save('nb_snap', { totals: S.totals, today: S.today, date: S.todayDate }); }
 
   function bindSeg(id, key) {
     var btns = $(id).querySelectorAll('button');
@@ -2213,6 +2383,7 @@ window.NBPix = (function () {
   function showErr(msg) { var e = $('startErr'); e.textContent = msg; e.hidden = !msg; }
 
   function startRun() {
+    if (!canCheck() || !S.confirmed || !S.roster.length || storageFault) { showErr(storageFault || '명단을 먼저 확인해 주세요.'); return; }
     showErr('');
     // 갤럭시탭 크롬: 주소창·아래 버튼 줄을 숨기고 화면 전체를 쓴다 (안 되면 그냥 넘어감)
     try { var de = document.documentElement; if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); } catch (e) {}
@@ -2300,6 +2471,7 @@ window.NBPix = (function () {
       .toUpperCase();
   }
   function onScan(text) {
+    if (!canCheck() || !S.confirmed || S.view !== 'check') return;
     if (S.camHidden) return;   // 결과 카드 4장으로 카메라 화면이 숨어 있는 동안엔 읽지 않는다
     var id = normId(text);
     var now = Date.now();
@@ -2308,36 +2480,33 @@ window.NBPix = (function () {
     if (showing) return;
     S.scanId = id;   // 이번에 만들 카드에 붙일 학생 번호
 
-    if (todayStr() !== S.todayDate) { S.todayDate = todayStr(); S.today = {}; }
+    if (yearKST(S.confirmed.todayDate) !== yearKST(todayStr())) {
+      feedback('warn', '새 학년도예요', '인터넷에 연결해 명단을 새로 받아 주세요.'); fetchInit(); return;
+    }
+    if (todayStr() !== S.todayDate) { S.todayDate = todayStr(); S.today = {}; S.lastCounted = {}; }
 
     var p = S.byId[id];
-    if (!p) { feedback('bad', '모르는 카드예요', '선생님께 카드를 보여 주세요'); beep('bad'); return; }
+    if (!p || !inPeriod(p, todayStr())) { feedback('bad', '모르는 카드예요', '선생님께 카드를 보여 주세요'); beep('bad'); return; }
 
     var last = S.lastCounted[id] || 0;
     var gap = S.settings.dedupeSec * 1000;
-    if (now - last < gap) {
+    if (now - last < gap && dayKST(last) === todayStr()) {
       feedback('warn', p.name, S.place === '강당' ? '방금 찍었어요! 다섯 바퀴 더 뛰고 오세요' : '방금 찍었어요! 한 바퀴 더 뛰고 오세요');
       beep('warn');
       return;
     }
+    var t = S.today[id] || emptyToday(), first = t.n === 0, gym = S.place === '강당';
+    var q = { uid: uid(), id: id, ts: now, place: S.place, first: first };
+    if (!enqueueCheck(q)) {
+      feedback('bad', '저장하지 못했어요', '선생님께 알려 주세요.'); beep('bad'); return;
+    }
     S.lastCounted[id] = now;
-    save('nb_last', S.lastCounted);
-
-    var t = S.today[id] || (S.today[id] = { n: 0, m: 0, start: false, last: 0 });
-    var first = t.n === 0;   // 오늘 첫 체크 = 출발 (출석 확인, 거리 0)
-    var gym = S.place === '강당';
-    // 오늘 장소별 체크 수 (서버에서 받은 기록에는 없어서, 처음엔 지금 장소로 짐작)
-    if (t.tn == null || t.gn == null) { var done0 = Math.max(0, t.n - (t.start ? 1 : 0)); t.tn = gym ? 0 : done0; t.gn = gym ? done0 : 0; }
     var m = first ? 0 : (gym ? S.settings.gymM : S.settings.trackM);
-    var before = S.totals[id] || 0, after = before + m;
-    S.totals[id] = after;
-    var lapMs = t.last ? now - t.last : 0;
-    t.n += 1; t.m += m; t.last = now;
+    S.totals[id] = (S.totals[id] || 0) + m;
+    S.today[id] = t; t.n++; t.m += m; t.last = now;
     if (first) t.start = true;
-
-    queue.push({ uid: uid(), id: id, ts: now, place: S.place });
-    save('nb_queue', queue);
-    saveSnap();
+    if (t.tn == null) t.tn = 0;
+    if (t.gn == null) t.gn = 0;
     sync();
 
     if (first) {
@@ -2361,7 +2530,6 @@ window.NBPix = (function () {
     var talk = stop ? '네가 나를 ' + stop + '에 도착시켰어! 고마워!'
       : lapsToday % 2 ? '오늘 네가 나를 ' + distTxt(t.m) + ' 데려다 줬어!'
       : CHEERS[Math.floor(Math.random() * CHEERS.length)];
-    saveSnap();
     // 오늘 강당에서 찍은 게 있으면 운동장 기준도 작게 (TV 현황판은 운동장 기준이라 숫자가 달라 보여서)
     var conv = t.gn > 0 ? '운동장으로 치면 ' + (t.tn + t.gn) + '바퀴' : '';
     feedback(gym ? 'ok cho gym' : 'ok cho', p.name, '', '', { laps: '오늘 ' + lapsToday + '바퀴째', conv: conv, choco: talk });   // 바퀴 카드: 운동장 초록, 강당 보라
@@ -2369,14 +2537,27 @@ window.NBPix = (function () {
   }
 
   var CHEERS = ['같이 달리니까 신나!', '조금만 더 힘내자!', '네 발걸음이 나를 움직여!', '최고야, 계속 가 보자!', '숨 고르고 한 바퀴 더!', '우리 같이 전국 일주 하자!', '오늘도 멋지게 달리는구나!'];
-  function schoolM() { var t = 0; Object.keys(S.totals).forEach(function (k) { t += S.totals[k] || 0; }); return t; }
+  function schoolM() { var t = S.otherM || 0; Object.keys(S.totals).forEach(function (k) { t += S.totals[k] || 0; }); return t; }
   function distTxt(m) { return m >= 1000 ? (Math.round(m / 100) / 10) + 'km' : Math.round(m) + 'm'; }
-  // 학교 누적 거리가 before → after로 늘 때 넘은 거점 이름 (코스는 한 바퀴를 돌면 다시 처음부터)
+  /** 거리는 m 단위로 비교하고 남은 바퀴만 올림한다. 완주 후에도 올해 실제 거리는 계속 누적한다. */
+  function journeyProgress(route, meters, trackM) {
+    if (!route || route.length < 2 || !(trackM > 0) || !isFinite(meters)) return null;
+    var marks = route.map(function (s) { return Math.round(+s.km * 1000); });
+    if (marks.some(function (m, i) { return !isFinite(m) || (i ? m <= marks[i-1] : m !== 0); })) return null;
+    var target = marks[marks.length - 1], pos = Math.min(target, Math.max(0, meters)), ni = 1;
+    while (ni < marks.length - 1 && marks[ni] <= pos) ni++;
+    var left = marks[ni] - pos, done = pos >= target;
+    return { next: ni, done: done, pos: pos, left: left, laps: Math.ceil(left / trackM), target: target,
+      pct: done ? 100 : Math.min(99.9, Math.floor((pos - marks[ni-1]) * 1000 / (marks[ni] - marks[ni-1])) / 10),
+      whole: done ? 100 : Math.min(99, Math.floor(pos * 100 / target)) };
+  }
   function stopReached(before, after) {
-    var route = S.route || []; if (route.length < 2 || after <= before) return '';
-    var loop = route[route.length - 1].km * 1000; if (!(loop > 0)) return '';
-    var lapB = Math.floor(before / loop), pb = before - lapB * loop, pa = after - lapB * loop;
-    for (var i = 1; i < route.length; i++) { var km = route[i].km * 1000; if (km > pb && km <= pa) return route[i].name; }
+    var route = S.route || [];
+    if (after <= before || !journeyProgress(route, after, S.settings.trackM)) return '';
+    for (var i = route.length - 1; i >= 1; i--) {
+      var m = Math.round(route[i].km * 1000);
+      if (m > before && m <= after) return route[i].name;
+    }
     return '';
   }
   window.nbStopReached = stopReached;   // 미리보기 시험용
@@ -2629,17 +2810,11 @@ window.NBPix = (function () {
       var g = gradeOf(S.byId[id]);
       if (g) byGrade[g] = (byGrade[g] || 0) + S.today[id].m;
     });
-    Object.keys(S.totals).forEach(function (id) { totalM += S.totals[id]; });
+    totalM = schoolM();
 
     var html = '우리 학교 오늘 <b class="num">' + Math.round(todayM / trackM) + '</b>바퀴';
-    var route = S.route || [];
-    if (route.length >= 2) {
-      var loop = route[route.length - 1].km * 1000 / trackM, tot = totalM / trackM;
-      var pos = loop > 0 ? tot - Math.floor(tot / loop) * loop : 0, ni = 1;
-      while (ni < route.length - 1 && route[ni].km * 1000 / trackM <= pos) ni++;
-      var left = Math.max(1, Math.ceil(route[ni].km * 1000 / trackM - pos));
-      html += ' · ' + esc(route[ni].name) + '까지 <b class="num">' + left + '</b>바퀴';
-    }
+    var route = S.route || [], p = journeyProgress(route, totalM, trackM);
+    if (p) html += p.done ? ' · 전국 일주 완주!' : ' · ' + esc(route[p.next].name) + '까지 <b class="num">' + p.laps + '</b>바퀴';
     $('rsSchool').innerHTML = html;
 
     var gs = Object.keys(byGrade).sort(function (a, b) { return (Number(a) || 99) - (Number(b) || 99); });
@@ -2679,69 +2854,129 @@ window.NBPix = (function () {
     if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : kind === 'win' ? [60, 60, 120] : 200);
   }
 
-  /* 대기열 → 시트 저장 */
-  var syncing = false, lastSyncOk = true;
+  /* 연결이 끊기면 기기 원본을 그대로 둔다. 인식한 모든 기록 번호의 응답이 확인된 뒤에만 정리한다. */
+  function settleBatch(batch, res) {
+    if (MODE === 'demo') {
+      batch.forEach(removeItem);
+      return;
+    }
+    if (!res || res.protocol !== 136 || !Array.isArray(res.results)) throw new Error('서버 버전 확인 필요');
+    requireSnapshot(res.snapshot);
+    var results = Object.create(null), known = Object.create(null);
+    (res.snapshot.known || []).forEach(function (u) { known[u] = true; });
+    res.results.forEach(function (r) {
+      if (!r || !r.uid || results[r.uid] || ['added', 'known', 'duplicate', 'review'].indexOf(r.state) < 0) throw new Error('체크 응답 확인 필요');
+      results[r.uid] = r;
+    });
+    batch.forEach(function (q) {
+      var r = results[q.uid];
+      if (!r || ((r.state === 'added' || r.state === 'known') && !known[q.uid])) throw new Error('체크 응답 누락');
+    });
+    // 저장 직후 앱이 닫히더라도 같은 uid를 재투영하지 않도록 먼저 확정본을 보관한다.
+    if (!save('nb_confirmed', res.snapshot)) throw new Error('기기 저장 공간 부족');
+    readStats();
+    batch.forEach(function (q) {
+      var r = results[q.uid];
+      if (r.state === 'review') {
+        storeItem(Object.assign({}, q, { review: r.reason || '확인 필요' }));
+      } else {
+        removeItem(q);
+        syncStats[r.state]++;
+      }
+    });
+    save('nb_sync_stats', syncStats);
+    save('nb_lastsave', Date.now());
+    applyInit(res.snapshot, true);
+  }
   function sync() {
-    if (MODE === 'setup' || MODE === 'gas') return;
-    queue = load('nb_queue', queue);
-    if (S.initPending || syncing || !queue.length) { updatePill(); updateQueueInfo(); return; }
+    if (!canCheck()) return;
+    queue = readQueue();
+    var batch = queue.filter(function (q) { return !q.review; }).slice(0, 50);
+    if (S.initPending || syncing || !batch.length || storageFault || Date.now() < nextSyncAt) {
+      updatePill(); updateQueueInfo(); return;
+    }
     syncing = true;
-    var batch = queue.slice(0, 50);
-    call('record', [batch]).then(function (res) {
-      var done = {};
-      (res && res.done || []).forEach(function (u) { done[u] = true; });
-      queue = load('nb_queue', queue).filter(function (q) { return !done[q.uid]; });
-      save('nb_queue', queue);
-      save('nb_lastsave', Date.now());
-      lastSyncOk = true;
-    }, function () {
+    updatePill(); updateQueueInfo();
+    call('record', [batch, pendingRefs()]).then(function (res) {
+      settleBatch(batch, res);
+      lastSyncOk = true; syncFailures = 0; nextSyncAt = 0; lastSyncError = '';
+    }).catch(function (err) {
       lastSyncOk = false;
+      nextSyncAt = Date.now() + Math.min(60000, 2000 * Math.pow(2, Math.min(5, syncFailures++)));
+      lastSyncError = /저장 공간|응답|버전|확인|명단|기록 번호/.test(err.message) ? err.message : '연결 확인 중';
+      if (expiredAccess(err)) requireSetup(err.message);
     }).then(function () {
       syncing = false;
-      updatePill();
-      updateQueueInfo();
-      if (queue.length && lastSyncOk) setTimeout(sync, 300);
+      queue = readQueue();
+      updatePill(); updateQueueInfo();
+      if (lastSyncOk && queue.some(function (q) { return !q.review; })) setTimeout(sync, 300);
     });
   }
+  function syncStatus() {
+    var review = queue.filter(function (q) { return q.review; }), n = queue.length - review.length;
+    var parts = [];
+    if (storageFault || S.failedScan) parts.push(storageFault || S.failedScan);
+    if (review.length) parts.push('확인 필요 ' + review.length + '건');
+    if (n) parts.push((lastSyncOk ? '저장 대기 ' : (lastSyncError || '연결 끊김') + ' · 기기 보관 ') + n + '건');
+    if (!parts.length) parts.push('모두 저장됨');
+    return { text: parts.join(' · '), cls: storageFault || S.failedScan || review.length || (n && !lastSyncOk) ? 'off' : n ? 'wait' : 'saved', review: review };
+  }
   function updatePill() {
-    var p = $('syncPill');
-    if (!queue.length) { p.className = 'pill saved'; p.textContent = '모두 저장됨'; }
-    else if (!lastSyncOk) { p.className = 'pill off'; p.textContent = '연결 끊김 · 기기에 ' + queue.length + '건 보관'; }
-    else { p.className = 'pill wait'; p.textContent = '저장 중 ' + queue.length + '건'; }
+    var s = syncStatus(), p = $('syncPill');
+    p.className = 'pill ' + s.cls; p.textContent = s.text;
   }
   function updateQueueInfo() {
-    var el = $('queueInfo');
-    if (MODE === 'setup' || MODE === 'gas') { el.textContent = ''; return; }
-    if (queue.length) {
-      el.className = 'pill ' + (lastSyncOk ? 'wait' : 'off');
-      el.textContent = '저장 대기 ' + queue.length + '건' + (lastSyncOk ? '' : ' · 와이파이 되는 곳에서 열면 저장돼요');
-    } else {
-      var t = load('nb_lastsave', 0), d = t ? new Date(t) : null;
-      el.className = 'pill saved';
-      el.textContent = '✓ 모두 저장됨' + (d ? ' · 마지막 저장 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
-        ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) : '');
-    }
+    if (!canCheck()) return;
+    var el = $('queueInfo'), s = syncStatus();
+    el.className = 'pill ' + s.cls; el.textContent = s.text;
+    readStats();
+    var t = MODE === 'demo' ? null : load('nb_lastsave', 0);
+    $('syncSummary').textContent = (t ? '마지막 확인 ' + new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' · ' : '') +
+      '오늘 전송 ' + syncStats.added + '건 · 이미 저장 ' + syncStats.known + '건 · 중복 제외 ' + syncStats.duplicate + '건';
+    $('syncSummary').hidden = !t && !s.review.length && !queue.length;
+    $('reviewList').textContent = s.review.map(function (q) {
+      return q.id + ' · ' + new Date(q.ts).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' · ' + q.place + ' · ' + q.review + ' (기록ID ' + q.uid + ')';
+    }).join('\n');
+    $('reviewBox').hidden = !s.review.length;
+    $('retrySync').hidden = !queue.length;
+    $('retrySync').disabled = !!syncing || !!S.initPending;
   }
-
+  function retryReviews() {
+    if (syncing || S.initPending || !canCheck()) return;
+    try {
+      queue = readQueue();
+      if (!storageFault) queue.forEach(function (q) {
+        if (q.review) { var retry = Object.assign({}, q); delete retry.review; storeItem(retry); }
+      });
+      nextSyncAt = 0; sync();
+    } catch (err) { showErr('기기 저장소를 확인해 주세요. 미전송 기록은 보관 중이에요.'); }
+  }
   /* ════════ 현황판 ════════ */
   var boardTimer = null;
-  function initBoard() {
-    loadBoard();
+  function initBoard() { loadBoard(); scheduleBoardRefresh(); }
+  function scheduleBoardRefresh() {
     if (!boardTimer) boardTimer = setInterval(function () {
+      if (configMode || document.hidden) return;
       if (S.view === 'tv') {
         // 복도 TV는 학교에 사람이 있는 시간(7~18시)에만 새로 고친다
         var h = new Date().getHours();
         if (h < 7 || h >= 18) return;
       }
       if (S.view === 'tv') loadBoard();
-      if (S.view === 'board') loadTeach();
+      if (S.view === 'board' && T.data && !previousYear() && !$('tDlg').open) loadTeach();
     }, 60000);
   }
+  var boardBusy = false;
   function loadBoard() {
-    call('getBoard').then(renderBoard, function () {
+    if (boardBusy || configMode) return;
+    boardBusy = true;
+    call('getBoard').then(function (d) {
+      if (!configMode && S.view === 'tv') renderBoard(d);
+    }).catch(function (err) {
+      if (expiredAccess(err)) { requireSetup(err.message); return; }
       var last = lastBoard && lastBoard.updated ? ' · ' + lastBoard.updated + ' 기록을 보여 주는 중' : '';
-      $('sUpdated').textContent = '⚠ 인터넷 연결이 끊겼어요' + last;
-    });
+      $('sUpdated').textContent = '⚠ 새 기록을 받지 못했어요' + last;
+    }).then(function () { boardBusy = false; });
   }
 
   /* 지명에 맞는 그림. 코스 탭에 새 지명을 넣으면 📍로 나온다 */
@@ -2783,83 +3018,69 @@ window.NBPix = (function () {
     var trackM = (d.settings && d.settings.trackM) || 320;
     var total = 0, week = 0, today = 0;
     Object.keys(per).forEach(function (k) { total += per[k].m; week += per[k].weekM; today += per[k].todayM; });
-
+    if (d.school) { total = d.school.total; today = d.school.today; week = d.school.week; }
     $('sToday').innerHTML = lapsTxt(today / trackM) + '<small>바퀴</small>';
     try { renderRecord((d.praise || {}).schoolBest, today, trackM); } catch (e) { window.nbShowErr('신기록', e); }
     $('sWeek').innerHTML = lapsTxt(week / trackM) + '<small>바퀴</small>';
     $('sTotal').innerHTML = lapsTxt(total / trackM) + '<small>바퀴</small>';
-    $('sKm').innerHTML = (total / 1000).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '<small>km</small>';
+    $('sKm').innerHTML = (Math.floor(total / 100) / 10).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '<small>km</small>';
     // 맨 끝의 화면 판(예: 화면 35)으로 TV가 새 화면을 받았는지 확인할 수 있다
-    $('sUpdated').textContent = (d.updated || '') + ' 기준 · 운영 ' + (d.sessions || 0) + '일째 · 전체 ' + fmtKm(total) + 'km · 화면 ' + APP_VER;
+    $('sUpdated').textContent = (d.updated || '') + ' 기준 · ' + (d.year || schoolYear(todayStr())) + '학년도 · 운영 ' + (d.sessions || 0) + '일째 · 화면 ' + APP_VER;
 
     // 한 부분이 오류가 나도 나머지는 그려지게 (오류 내용은 화면 아래에)
     // 강당 안내: 이번 주 강당 체크가 있으면 (예전 서버라 값이 없으면 늘 보여 준다)
     $('sGymNote').hidden = d.weekGym != null && !(d.weekGym > 0);
-    try { renderSide(roster, per, trackM); } catch (e) { window.nbShowErr('학년·친구', e); }
+    try { renderSide(roster, per, trackM, d); } catch (e) { window.nbShowErr('학년·친구', e); }
     try { renderDayTop(d, roster, per, trackM); } catch (e) { window.nbShowErr('오늘 많이 달린 친구', e); }
-    try { renderJourney(route, total / trackM, today / trackM, trackM); } catch (e) { window.nbShowErr('전국 일주', e); }
+    try { renderJourney(route, total / trackM, today / trackM, trackM, d.school && d.school.finish); } catch (e) { window.nbShowErr('전국 일주', e); }
   }
 
   /* ── 다음 목표 + 여행판 ── */
   var journey = null;
-  function renderJourney(route, totLaps, todayLaps, trackM) {
-    if (route.length < 2) {
-      $('gName').textContent = '코스를 정해 주세요';
-      $('gLeft').textContent = '구글 시트 [코스] 탭에 지점과 거리를 넣으면 여행이 시작돼요.';
+  function renderJourney(route, totLaps, todayLaps, trackM, finishDate) {
+    var meters = Math.round(totLaps * trackM), progress = journeyProgress(route, meters, trackM);
+    if (!progress) {
+      $('gName').textContent = '코스를 확인해 주세요';
+      $('gLeft').textContent = '0km에서 출발해 누적 거리가 늘어나도록 입력하세요.';
       $('stages').innerHTML = '';
-      return;
+      $('gLbl').textContent = '코스 설정'; $('gFill').style.width = '0%'; $('gRunner').style.left = '0%';
+      $('gArrive').hidden = true; $('gFrom').textContent = ''; $('gTo').textContent = '';
+      endCelebrate(); return;
     }
-    var stops = route.map(function (s) { return { name: s.name, laps: s.km * 1000 / trackM }; });
-    var loop = stops[stops.length - 1].laps;
-    var round = Math.floor(totLaps / loop);
-    var pos = totLaps - round * loop;
-
-    // 다음 목표
-    var ni = 1;
-    while (ni < stops.length - 1 && stops[ni].laps <= pos) ni++;
-    var prev = stops[ni - 1], next = stops[ni];
-    var seg = Math.max(1e-9, next.laps - prev.laps);
-    var pct = Math.max(0, Math.min(1, (pos - prev.laps) / seg)) * 100;
+    var stops = route.map(function (s) { return { name: s.name, laps: Math.round(s.km * 1000) / trackM }; });
+    var ni = progress.next, prev = stops[ni - 1], next = stops[ni], done = progress.done;
+    var loop = progress.target / trackM, pos = progress.pos / trackM;
     setScenePic($('gPic'), next.name);
-    $('gLbl').textContent = round > 0 ? (round + 1) + '번째 여행 · 다음 목표' : '다음 목표';
+    $('gLbl').textContent = done ? '전국 일주 완주 · 100%' : '다음 목표';
     $('gName').textContent = next.name;
-    $('gLeft').innerHTML = '앞으로<b class="num">' + lapsTxt(Math.max(1, Math.ceil(next.laps - pos))) + '</b>바퀴!';
-    $('gFrom').textContent = prev.name;
-    $('gTo').textContent = next.name;
-    $('gFill').style.width = pct.toFixed(1) + '%';
-    $('gRunner').style.left = pct.toFixed(1) + '%';
+    $('gLeft').innerHTML = done ? (finishDate ? esc(mdw(finishDate)) + ' ' : '') + '도착! 다 함께 해냈어요!'
+      : '앞으로<b class="num">' + lapsTxt(progress.laps) + '</b>바퀴!';
+    $('gFrom').textContent = prev.name; $('gTo').textContent = next.name;
+    $('gFill').style.width = $('gRunner').style.left = progress.pct.toFixed(1) + '%';
 
-    // 오늘 도착한 곳
-    var before = totLaps - todayLaps, arrived = null;
-    [round - 1, round].forEach(function (r) {
-      if (r < 0) return;
-      stops.forEach(function (s, i) {
-        if (i === 0 && r === 0) return;
-        var a = r * loop + s.laps;
-        if (a > before && a <= totLaps) arrived = s;
-      });
+    var before = Math.max(0, meters - Math.round(todayLaps * trackM)), arrived = null;
+    route.forEach(function (s, i) {
+      var mark = Math.round(s.km * 1000);
+      if (i > 0 && mark > before && mark <= meters) arrived = s;
     });
     $('gArrive').hidden = !arrived;
-    if (arrived) $('gArrive').innerHTML = emo('🎉') + ' 오늘 ' + esc(arrived.name) + '에 도착했어요! ' + emo('🎉');
-    if (arrived) maybeCelebrate(arrived.name, next.name, Math.max(1, Math.ceil(next.laps - pos)));
-    else endCelebrate();   // 도착한 날이 아니면(다음 날 등) 떠 있던 축하 화면을 내린다
-
+    if (arrived) {
+      $('gArrive').innerHTML = emo('🎉') + (done ? ' 전국 일주 완주! ' : ' 오늘 ') + esc(arrived.name) + '에 도착했어요! ' + emo('🎉');
+      maybeCelebrate(arrived.name, done ? '' : next.name, progress.laps);
+    } else endCelebrate();
     var todayKm = todayLaps * trackM / 1000;
-    // 말의 마디마다 묶어서, 줄이 모자라면 마디 사이에서만 줄을 바꾼다 (낱말·숫자 중간에서 끊지 않게)
     var ph = function (list) { return list.map(function (t) { return '<span class="ph">' + esc(t) + '</span>'; }).join(' '); };
-    $('gToday').innerHTML = todayLaps > 0
-      ? ph(['오늘 우리 학교는 ' + lapsTxt(todayLaps) + '바퀴 달렸어요!', '초코가 ' + (todayKm >= 10 ? Math.round(todayKm) : todayKm.toFixed(1)) + 'km 앞으로!'])
+    $('gToday').innerHTML = done ? ph(['전국 일주 ' + fmtKm(progress.target) + 'km 완주!', '이후 기록도 계속 쌓여요.'])
+      : todayLaps > 0 ? ph(['오늘 우리 학교는 ' + lapsTxt(todayLaps) + '바퀴 달렸어요!', '초코가 ' + (todayKm >= 10 ? Math.round(todayKm) : todayKm.toFixed(1)) + 'km 앞으로!'])
       : ph(['오늘도 한 바퀴씩,', '초코를 다음 도시로 보내요!']);
-    $('gbUnit').textContent = '노란 길 = 우리가 달린 길 · 반짝이는 길 = 오늘 달린 길';
-
-    // 오늘 출발한 자리 (새 여행을 시작한 날은 처음부터)
-    var startPos = Math.max(0, pos - todayLaps);
-    var prevPos = journey && journey.loop === loop ? journey.pos : null;
-    journey = { stops: stops, pos: pos, startPos: startPos, nextIdx: ni, round: round, loop: loop, today: todayLaps };
+    $('gbUnit').textContent = done ? '올해 우리가 함께 달려 완성한 길' : '노란 길 = 우리가 달린 길 · 반짝이는 길 = 오늘 달린 길';
+    var startPos = Math.min(before / trackM, pos);
+    var prevPos = journey && journey.loop === loop && journey.pos <= pos ? journey.pos : null;
+    journey = { stops: stops, pos: pos, startPos: startPos, nextIdx: ni, round: 0, loop: loop, today: todayLaps,
+      done: done, whole: progress.whole, finishDate: finishDate || '' };
     trip.setRoute(stops);
     applyOutfit();
     updateTalk();
-    // 강아지가 달려가는 모습: 처음 열면 오늘 출발한 곳부터, 새로 고침이면 아까 있던 곳부터
     trip.animateTo(prevPos == null ? startPos : prevPos, pos, startPos);
     renderStages();
     layoutBoard();
@@ -2918,7 +3139,7 @@ window.NBPix = (function () {
     var box = $('celebrate');
     setArrivePic($('celPic'), name);
     $('celName').textContent = name;
-    $('celMsg').textContent = '오늘 우리 학교와 초코가 다 함께 달려서 ' + name + '에 도착했어요!';
+    $('celMsg').textContent = nextName ? '오늘 우리 학교와 초코가 다 함께 달려서 ' + name + '에 도착했어요!' : '전국 일주 완주! 다 같이 달려서 ' + name + '에 돌아왔어요!';
     $('celNext').textContent = nextName ? '다음 목표: ' + nextName + '까지 ' + lapsTxt(left) + '바퀴' : '';
     $('celNext').hidden = !nextName;
     box.classList.remove('out');
@@ -2983,6 +3204,7 @@ window.NBPix = (function () {
     var d = JSON.parse(JSON.stringify(lastBoard));
     var meters = (st[i].laps + 1) * tm;              // 거점을 1바퀴 지난 자리
     d.per = { TEST: { m: meters, n: 1, weekM: 3 * tm, todayM: 3 * tm } };   // 오늘 3바퀴 → 오늘 거점을 넘음
+    delete d.school;
     renderBoard(d);
     return st[i].name;
   };
@@ -3084,6 +3306,7 @@ window.NBPix = (function () {
     if (!journey || !journey.stops) return;
     var st = journey.stops, ni = journey.nextIdx, next = st[ni], prev = st[ni - 1];
     if (!next) return;
+    if (journey.done) { trip.setTalk(['우리 함께 전국 일주를 해냈어!', '끝까지 같이 달려 줘서 고마워!', '오늘 달린 거리도 기록에 남아!']); return; }
     var left = Math.max(1, Math.ceil(next.laps - journey.pos)), today = Math.round(journey.today || 0);
     var rm = restMode(), meal = mealTalk(rm.kind === 'run');
     lastRestKind = rm.kind; lastMealOn = mealOn();
@@ -3119,8 +3342,8 @@ window.NBPix = (function () {
   /* ── 오른쪽(세로 화면은 아래) 구간 게이지 ── */
   function renderStages() {
     var j = journey, st = j.stops, html = '';
-    var whole = Math.round(j.pos / j.loop * 100);
-    html += '<div class="st-head">' + (j.round > 0 ? (j.round + 1) + '번째 ' : '') + '전국 일주 <b class="num">' + whole + '%</b></div>';
+    var whole = j.whole == null ? 0 : j.whole;
+    html += '<div class="st-head">전국 일주 <b class="num">' + whole + '%</b>' + (j.done ? ' 완주!' : '') + '</div>';
     // 지금 달리는 구간까지만 (다음 구간은 다음 목적지에 도착하면 나타남). 자리가 모자라면 최근 구간 위주로
     var nSeg = Math.max(1, Math.min(st.length - 1, j.nextIdx)), from = 0, to = nSeg;
     if (j.maxRows && j.maxRows < nSeg) {
@@ -4973,24 +5196,18 @@ window.NBPix = (function () {
 
   /* ════════ 체크 시작 화면: 전국 일주 카드 (달리는 초코) ════════ */
   window.nbStartTrip = function () {
-    var route = S.route || [];
-    if (route.length < 2) { $('scTrip').hidden = true; return; }
-    $('scTrip').hidden = false;
-    var total = schoolM() / 1000, loop = route[route.length - 1].km || 1;
-    var round = Math.floor(total / loop), pos = total - round * loop;
-    var ni = 1;
-    while (ni < route.length - 1 && route[ni].km <= pos) ni++;
-    var prev = route[ni - 1], next = route[ni];
-    var pct = Math.max(0, Math.min(1, (pos - prev.km) / Math.max(1e-9, next.km - prev.km))) * 100;
-    $('stTotal').textContent = '누적 ' + fmtKm(total * 1000) + 'km';
+    var route = S.route || [], total = schoolM(), p = journeyProgress(route, total, S.settings.trackM);
+    $('scTrip').hidden = !p;
+    if (!p) return;
+    var prev = route[p.next - 1], next = route[p.next];
+    $('stTotal').textContent = '올해 ' + (Math.floor(total / 100) / 10).toFixed(1) + 'km';
     setStopPic($('stPic'), next.name);
-    $('stLbl').textContent = round > 0 ? (round + 1) + '번째 여행 · 다음 목표' : '다음 목표';
+    $('stLbl').textContent = p.done ? '전국 일주 완주 · 100%' : '다음 목표';
     $('stName').textContent = next.name;
-    $('stLeft').innerHTML = '앞으로<b class="num">' + Math.max(0.1, next.km - pos).toFixed(1) + '</b>km';
+    $('stLeft').innerHTML = p.done ? '우리 모두 해냈어요!' : '앞으로<b class="num">' + (p.left < 1000 ? p.left + '</b>m' : (p.left / 1000).toFixed(1) + '</b>km');
     $('stFrom').textContent = prev.name;
     $('stTo').textContent = next.name;
-    $('stFill').style.width = pct.toFixed(1) + '%';
-    $('stRunner').style.left = pct.toFixed(1) + '%';
+    $('stFill').style.width = $('stRunner').style.left = p.pct.toFixed(1) + '%';
   };
   (function () {
     var img = $('stDog'), step = img && dogFlipper(img, dogPose);
@@ -5230,7 +5447,7 @@ window.NBPix = (function () {
       var mm = {}; Object.keys(per || {}).forEach(function (id) { if (per[id].todayM > 0) mm[id] = per[id].todayM; });
       dt = { date: Object.keys(mm).length ? today : '', today: today, m: mm };
     }
-    var groups = {};
+    var groups = dt.groups || {};
     (roster || []).forEach(function (p) {
       var laps = Math.round(((dt.m || {})[p.id] || 0) / trackM);
       if (laps > 0) (groups[laps] = groups[laps] || []).push(p.name);
@@ -5266,7 +5483,7 @@ window.NBPix = (function () {
     if (n) showTopPane(true);
   };
   /* ── 옆 칸: 학년별, 이번 주 친구 ── */
-  function renderSide(roster, per, trackM) {
+  function renderSide(roster, per, trackM, d) {
     var grades = {};
     roster.forEach(function (p) {
       var g = String(p.grade || '').replace(/학년/g, '').trim();
@@ -5274,6 +5491,7 @@ window.NBPix = (function () {
       var t = grades[g] || (grades[g] = { g: g, weekM: 0, n: 0 });
       t.weekM += (per[p.id] || {}).weekM || 0; t.n += 1;
     });
+    if (d && d.grades) Object.keys(d.grades).forEach(function (g) { grades[g] = { g: g, weekM: d.grades[g] }; });
     // 학생용은 저학년도 알기 쉽게 '이번 주에 그 학년이 다 같이 달린 바퀴'(합계). 1인 평균은 교사용 현황판에서 본다
     var gl = Object.keys(grades).map(function (k) { var t = grades[k]; t.laps = Math.round(t.weekM / trackM); return t; })
       .sort(function (a, b) { return (Number(a.g) || 99) - (Number(b.g) || 99); });
@@ -5285,7 +5503,7 @@ window.NBPix = (function () {
     }).join('') : '<div class="empty-txt">명단에 학년을 넣으면 나와요.</div>';
 
     // 화면에 보이는 바퀴 수가 같으면 같은 등수 (1등 여러 명 → 다음은 2등). 5등까지 보여 준다.
-    var groups = {};
+    var groups = d && d.weekTop || {};
     roster.forEach(function (p) {
       var laps = Math.round(((per[p.id] || {}).weekM || 0) / trackM);
       if (laps > 0) (groups[laps] = groups[laps] || []).push(p.name);
@@ -5328,11 +5546,10 @@ window.NBPix = (function () {
     cardsReady = true;
     $('printBtn').addEventListener('click', function () { window.print(); });
     initPhoneView();
-    // 명단: 받아 오면 기기에 저장해 두고, 인터넷이 안 되면(운동장 등) 저장해 둔 명단으로 카드를 만든다
-    var rosterP = call('getRoster').then(function (d) { save('nb_roster', d.roster || []); return d; }, function (e) {
-      var saved = load('nb_roster', null) || (load('nb_init', null) || {}).roster;
-      if (saved && saved.length) return { roster: saved, offline: true };
-      throw e;
+    // 교사용 QR 명단은 별도의 영구 저장본을 만들지 않는다.
+    var rosterP = call('getRoster').catch(function (err) {
+      if (expiredAccess(err)) requireSetup(err.message);
+      throw err;
     });
     Promise.all([rosterP, window.NB_LIBS.gen]).then(function (res) {
       var d = res[0];
@@ -5515,11 +5732,12 @@ window.NBPix = (function () {
     if (p === 'lastweek') return [addDays(weekOf(today), -7), addDays(weekOf(today), -1)];
     if (p === 'month') return [today.slice(0, 8) + '01', today];
     if (p === 'sem1') return [sy + '-03-01', addDays(s2, -1)];
-    if (p === 'sem2') return [s2, (sy + 1) + '-02-31'];
+    if (p === 'sem2') return [s2, addDays((sy + 1) + '-03-01', -1)];
     return ['0000-00-00', '9999-99-99'];
   }
   /** 학생 한 명의 그날 상태: {k:'y'|'x'|'o', m:거리, t:직접 적은 말} */
   function dayStatus(id, date) {
+    if (!inPeriod(studentFor(id), date)) return { k: 'na', m: 0, t: '참여 기간 밖' };
     var note = (T.data.notes[id] || {})[date];
     var day = T.data.days[date] || {};
     var has = Object.prototype.hasOwnProperty.call(day, id);   // 출발 체크만 해도(거리 0) 출석
@@ -5593,9 +5811,9 @@ window.NBPix = (function () {
   function allDates() { return Object.keys(T.data.days).filter(function (d) { return d <= T.data.today; }).sort(); }
   function lapsOf(m) { return m / ((T.data.settings && T.data.settings.trackM) || 320); }
   function sumStats(id, dates) {
-    var s = { y: 0, x: 0, o: 0, m: 0 };
+    var s = { y: 0, x: 0, o: 0, na: 0, m: 0 };
     dates.forEach(function (d) { var st = dayStatus(id, d); s[st.k]++; s.m += st.m; });
-    s.base = dates.length - s.o;
+    s.base = s.y + s.x;
     s.rate = s.base > 0 ? s.y / s.base : null;
     return s;
   }
@@ -5622,7 +5840,7 @@ window.NBPix = (function () {
   // 기간의 참여율(%)과 하루 1인 평균(바퀴)
   function periodMetrics(dates) {
     var roster = T.data.roster || [], Y = 0, O = 0, M = 0;
-    roster.forEach(function (p) { dates.forEach(function (dt) { var st = dayStatus(p.id, dt); if (st.k === 'y') Y++; if (st.k === 'o') O++; M += st.m; }); });
+    roster.forEach(function (p) { dates.forEach(function (dt) { var st = dayStatus(p.id, dt); if (st.k === 'y') Y++; if (st.k === 'o' || st.k === 'na') O++; M += st.m; }); });
     var possible = dates.length * roster.length - O;
     return { n: dates.length, rate: possible > 0 ? Y / possible * 100 : null, dayAvg: Y ? lapsOf(M) / Y : null };
   }
@@ -5697,9 +5915,15 @@ window.NBPix = (function () {
   });
   var teachReady = false;
   function initTeach() {
+    scheduleBoardRefresh();
     if (!teachReady) {
       teachReady = true;
       $('tReload').addEventListener('click', loadTeach);
+      $('tYear').addEventListener('change', function () {
+        if ($('tDlg').open) $('tDlg').close();
+        T.year = +this.value; T.period = 'all'; T.awMonth = ''; T.grade = 'all';
+        T.dlgId = ''; T.data = null; $('tBody').hidden = true; loadTeach();
+      });
       $('tPeriod').addEventListener('click', function (ev) {
         var b = ev.target.closest('button[data-p]'); if (!b) return;
         T.period = b.getAttribute('data-p'); save('nb_tperiod', T.period); renderPeriod();
@@ -5767,21 +5991,43 @@ window.NBPix = (function () {
     }
     loadTeach();
   }
+  function inPeriod(p, dt) { return !!p && (!p.from || dt >= p.from) && (!p.to || dt <= p.to); }
+  function studentFor(id) {
+    return T.byId && T.byId[id] || (T.data.roster || []).filter(function (p) { return p.id === id; })[0];
+  }
+  function previousYear() { return T.data && T.data.year && T.data.year !== T.data.currentYear; }
   function loadTeach() {
-    if (!T.data) { $('tMsg').hidden = false; $('tMsg').textContent = '기록을 불러오는 중… (처음 열 때는 10초쯤 걸릴 수 있어요)'; }
-    call('getTeacher').then(function (d) {
-      T.data = d; T.data.notes = d.notes || {}; T.data.days = d.days || {};
+    if (configMode) return;
+    var serial = T.serial = (T.serial || 0) + 1;
+    if (!T.data) { $('tMsg').hidden = false; $('tMsg').textContent = '기록을 불러오는 중…'; }
+    call('getTeacher', [T.year || null]).then(function (d) {
+      if (serial !== T.serial || configMode) return;
+      T.data = d; d.notes = d.notes || {}; d.days = d.days || {};
+      d.year = d.year || schoolYear(d.today); d.currentYear = d.currentYear || d.year;
+      T.byId = Object.create(null);
+      (d.roster || []).forEach(function (p) { T.byId[p.id] = p; });
+      var years = (d.years || [d.year]).slice();
+      $('tYear').innerHTML = years.map(function (y) { return '<option value="' + Number(y) + '">' + Number(y) + '학년도</option>'; }).join('');
+      $('tYear').value = String(d.year);
+      $('tLifetime').textContent = d.lifetimeM != null ? '역대 누적 ' + fmtKm(d.lifetimeM) + 'km' : '';
+      $('tYearNote').textContent = d.inferred ? '보관 명단이 없는 이전 학년도예요. 남은 기록으로 참여 기간을 추정하며 학년별 시상은 제외해요.'
+        : d.rosterYear < d.currentYear ? '시트의 건강달리기 → 새 학년도 준비에서 이전 명단을 먼저 보관하세요.'
+        : (d.roster || []).some(function (p) { return p.missing; }) ? '명단에서 사라진 번호가 있어요. 정확한 출석률을 위해 명단에 다시 넣고 종료일을 적어 주세요.' : '';
+      $('tYearNote').hidden = !$('tYearNote').textContent;
+      Array.prototype.forEach.call($('tPeriod').querySelectorAll('button'), function (b) {
+        b.hidden = previousYear() && ['sem1','sem2','all'].indexOf(b.getAttribute('data-p')) < 0;
+      });
+      if (previousYear() && ['sem1','sem2','all'].indexOf(T.period) < 0) T.period = 'all';
       $('tMsg').hidden = true; $('tBody').hidden = false;
       $('tUpdated').textContent = (d.updated || '') + ' 기준';
       renderTeachToday(); renderPeriod();
       try { renderAwards(); } catch (e) { window.nbShowErr('이달의 시상', e); }
       if ($('tDlg').open && T.dlgId) openDetail(T.dlgId);
-    }, function (e) {
-      var msg = String(e && e.message || e);
+    }).catch(function (e) {
+      if (serial !== T.serial) return;
+      if (expiredAccess(e)) { requireSetup(e.message); return; }
       $('tMsg').hidden = false;
-      $('tMsg').textContent = msg.indexOf('알 수 없는') >= 0
-        ? '교사용 현황판을 쓰려면 새 Code.gs를 붙여 넣고 Apps Script를 [새 버전]으로 다시 배포해 주세요.'
-        : '기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' + (T.data ? ' (지난 기록을 보여 주는 중)' : '');
+      $('tMsg').textContent = '기록을 불러오지 못했어요. ' + (T.data ? '지난 기록을 보여 주고 있어요. ' : '') + String(e.message || e);
     });
   }
 
@@ -5799,9 +6045,10 @@ window.NBPix = (function () {
     return AW_GROUPS.map(function (G) {
       var kids = roster.filter(function (p) { return G.has.indexOf(gradeNum(p)) >= 0; }).map(function (p) {
         var s = sumStats(p.id, dates), ps = sumStats(p.id, pdates), laps = Math.round(lapsOf(s.m));
-        var tier = -1; G.goal.forEach(function (g, i) { if (laps >= g * dates.length) tier = i; });
+        var activeDays = dates.length - s.na;
+        var tier = -1; G.goal.forEach(function (g, i) { if (activeDays && laps >= g * activeDays) tier = i; });
         var grow = s.y >= 2 && ps.y >= 2 ? lapsOf(s.m) / s.y - lapsOf(ps.m) / ps.y : null;
-        return { p: p, laps: laps, perfect: dates.length > 0 && s.y > 0 && s.x === 0, tier: tier, grow: grow, avg: s.y ? lapsOf(s.m) / s.y : 0, pavg: ps.y ? lapsOf(ps.m) / ps.y : 0 };
+        return { p: p, activeDays: activeDays, laps: laps, perfect: dates.length > 0 && s.y > 0 && s.x === 0, tier: tier, grow: grow, avg: s.y ? lapsOf(s.m) / s.y : 0, pavg: ps.y ? lapsOf(ps.m) / ps.y : 0 };
       });
       var maxL = Math.max.apply(null, kids.map(function (r) { return r.laps; }).concat([0]));
       var passion = maxL > 0 ? kids.filter(function (r) { return r.laps === maxL; }) : [];
@@ -5815,24 +6062,24 @@ window.NBPix = (function () {
   function renderAwards() {
     var all = allDates(); if (!all.length) { $('tAwMonths').innerHTML = ''; $('tAwards').innerHTML = '<div class="aw-note">아직 기록이 없어요.</div>'; return; }
     var months = []; all.forEach(function (d) { var m = d.slice(0, 7); if (months.indexOf(m) < 0) months.push(m); });
-    months = months.slice(-6);
+    // 선택한 학년도의 모든 활동 월을 조회할 수 있게 한다.
     var now = T.data.today.slice(0, 7), def = +T.data.today.slice(8, 10) <= 7 && months.indexOf(prevYm(now)) >= 0 ? prevYm(now) : months[months.length - 1];
     if (!T.awMonth || months.indexOf(T.awMonth) < 0) T.awMonth = def;
     var ym = T.awMonth, label = +ym.slice(5, 7) + '월', dates = monthDates(ym);
     $('tAwMonths').innerHTML = months.map(function (m) {
-      return '<button type="button" data-m="' + m + '" aria-pressed="' + (m === ym) + '">' + (+m.slice(5, 7)) + '월' + (m === now ? ' (진행 중)' : '') + '</button>';
+      return '<button type="button" data-m="' + m + '" aria-pressed="' + (m === ym) + '">' + (+m.slice(5, 7)) + '월' + (!previousYear() && m === now ? ' (진행 중)' : '') + '</button>';
     }).join('');
     var res = calcAwards(ym), names = function (list, tail) {
       return list.length ? list.map(function (r) { return '<b>' + esc(r.p.name) + '</b>' + (tail ? ' <small>' + tail(r) + '</small>' : ''); }).join(', ') : '<span class="none">없음</span>';
     };
     var pd = monthDates(prevYm(ym)).length;
-    $('tAwards').innerHTML = '<div class="aw-note">' + label + ' 활동일 ' + dates.length + '일' + (ym === now ? ' (아직 끝나지 않은 달이라 바뀔 수 있어요)' : '') +
+    $('tAwards').innerHTML = '<div class="aw-note">' + label + ' 활동일 ' + dates.length + '일 · 전입·전출생은 참여 기간 내 활동일만 적용' + (!previousYear() && ym === now ? ' (아직 끝나지 않은 달이라 바뀔 수 있어요)' : '') +
       (pd ? '' : ' · 지난달 기록이 없어 무럭무럭상은 다음 달부터') + '</div><div class="aw-grid">' + res.map(function (R) {
       return '<div class="aw-g"><h3>' + R.G.name + '</h3>' +
         '<div class="aw-row"><span class="k"><i style="background:#2E7D4F"></i>꼬박꼬박상</span><span class="v">' + names(R.perfect) + '</span></div>' +
         AW_TIER.slice().reverse().map(function (t) {
           var i = AW_TIER.indexOf(t);
-          return '<div class="aw-row"><span class="k"><i style="background:' + t.col + '"></i>' + t.name + ' <small>' + R.goals[i] + '바퀴</small></span><span class="v">' + names(R.tiers[i], function (r) { return r.laps + '바퀴'; }) + '</span></div>';
+          return '<div class="aw-row"><span class="k"><i style="background:' + t.col + '"></i>' + t.name + ' <small>' + '하루 ' + R.G.goal[i] + '바퀴</small></span><span class="v">' + names(R.tiers[i], function (r) { return r.laps + '바퀴 · 목표 ' + (r.activeDays * R.G.goal[i]) + '바퀴'; }) + '</span></div>';
         }).join('') +
         '<div class="aw-row"><span class="k"><i style="background:#D2412E"></i>열정 러너상</span><span class="v">' + names(R.passion, function (r) { return r.laps + '바퀴'; }) + '</span></div>' +
         '<div class="aw-row"><span class="k"><i style="background:#4CAF50"></i>무럭무럭상</span><span class="v">' + names(R.grow, function (r) { return '하루 ' + f1(r.pavg) + ' → ' + f1(r.avg) + '바퀴'; }) + '</span></div></div>';
@@ -5877,6 +6124,7 @@ window.NBPix = (function () {
   function renderTeachToday() {
     var d = T.data, roster = d.roster || [], dates = allDates(), td = d.today;
     var ref = d.days[td] ? td : dates[dates.length - 1];
+    roster = roster.filter(function (p) { return inPeriod(p, ref || td); });
     if (!ref) {
       $('tTodayTitle').innerHTML = '오늘 운영 점검';
       $('tTodayKpis').innerHTML = '<div class="kpi"><div class="l">아직 기록이 없어요</div><div class="s">첫 체크를 하면 여기에 나와요.</div></div>';
@@ -5884,7 +6132,7 @@ window.NBPix = (function () {
       $('tAbsSub').textContent = '';
       return;
     }
-    $('tTodayTitle').innerHTML = ref === td ? '오늘 운영 점검 <small>' + mdw(td) + '</small>'
+    $('tTodayTitle').innerHTML = previousYear() ? '마지막 활동일 <small>' + mdw(ref) + '</small>' : ref === td ? '오늘 운영 점검 <small>' + mdw(td) + '</small>'
       : '오늘 운영 점검 <small>오늘은 아직 기록이 없어요 · 가장 최근 활동일 ' + mdw(ref) + '</small>';
     var y = 0, m = 0, absent = [], notes = [];
     roster.forEach(function (p) {
@@ -5926,18 +6174,20 @@ window.NBPix = (function () {
     });
     var rg = periodRange(T.period), all = allDates();
     var dates = all.filter(function (x) { return x >= rg[0] && x <= rg[1]; });
+    if (dates.length) roster = roster.filter(function (p) { return dates.some(function (dt) { return inPeriod(p, dt); }); });
+    R = roster.length;
     var from = T.period === 'all' ? (dates[0] || d.today) : rg[0], to = T.period === 'all' || rg[1] > d.today ? d.today : rg[1];
     $('tRange').textContent = (from === to ? mdw(from) : md(from) + ' ~ ' + md(to)) + ' · 활동일 ' + dates.length + '일';
 
     var per = {}, Y = 0, O = 0, M = 0;
-    roster.forEach(function (p) { var s = sumStats(p.id, dates); per[p.id] = s; Y += s.y; O += s.o; M += s.m; });
+    roster.forEach(function (p) { var s = sumStats(p.id, dates); per[p.id] = s; Y += s.y; O += s.o + s.na; M += s.m; });
     var possible = dates.length * R - O;
     $('tKpis').innerHTML = !dates.length
       ? '<div class="kpi"><div class="l">' + PERIOD_NAME[T.period] + '</div><div class="v">기록 없음</div><div class="s">이 기간에는 체크한 날이 없어요.</div></div>'
       : (function () {
         var pp = prevPeriod(T.period), pm = pp && pp.dates.length ? periodMetrics(pp.dates) : null;
         return kpi('활동일', dates.length, '일') +
-          kpi('참여율', pct(Y, possible), '%', '하루 평균 ' + f1(Y / dates.length) + '명 / ' + R + '명', pm && pm.rate != null ? dlt(pct(Y, possible) - Math.round(pm.rate), '%p', pp.label) : '') +
+          kpi('참여율', pct(Y, possible), '%', '하루 평균 ' + f1(Y / dates.length) + '명 / ' + f1(possible / dates.length) + '명', pm && pm.rate != null ? dlt(pct(Y, possible) - Math.round(pm.rate), '%p', pp.label) : '') +
           kpi('달린 거리', f1(M / 1000), 'km', Math.round(lapsOf(M)).toLocaleString('ko-KR') + '바퀴') +
           kpi('하루 1인 평균', Y ? f1(lapsOf(M) / Y) : '0', '바퀴', '나온 날 한 번에 달린 바퀴', pm && pm.dayAvg != null && Y ? dlt(lapsOf(M) / Y - pm.dayAvg, '바퀴', pp.label) : '');
       })();
@@ -5967,7 +6217,7 @@ window.NBPix = (function () {
     var rateItems = [], lapItems = [], maxLap = 0;
     buckets.forEach(function (b) {
       var y = 0, o = 0, m = 0;
-      roster.forEach(function (p) { b.days.forEach(function (dt) { var st = dayStatus(p.id, dt); if (st.k === 'y') y++; if (st.k === 'o') o++; m += st.m; }); });
+      roster.forEach(function (p) { b.days.forEach(function (dt) { var st = dayStatus(p.id, dt); if (st.k === 'y') y++; if (st.k === 'o' || st.k === 'na') o++; m += st.m; }); });
       var r = pct(y, b.days.length * R - o), lp = y ? lapsOf(m) / y : 0;   // 나온 학생 한 명이 하루에 달린 바퀴
       var lbl = byWeek ? md(b.k) + '주' : md(b.k);
       var ttl = (byWeek ? md(b.k) + '부터 한 주 (활동 ' + b.days.length + '일)' : mdw(b.k));
@@ -6066,6 +6316,7 @@ window.NBPix = (function () {
       return '<tr><td class="nm"><button type="button" class="nb" data-id="' + esc(r.p.id) + '" style="border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px">' +
         gdot(r.p.grade) + esc(r.p.name) + '</button></td>' + dates.map(function (dt) {
           var st = dayStatus(r.p.id, dt);
+          if (st.k === 'na') return '<td class="c na" title="참여 기간 밖">—</td>';
           var txt = st.t ? st.t.slice(0, 2) : st.k === 'y' ? Math.round(lapsOf(st.m)) : '';
           var ttl = r.p.name + ' ' + mdw(dt) + ' · ' + (st.t || (st.k === 'y' ? Math.round(lapsOf(st.m)) + '바퀴' : '결석'));
           var gymDay = st.k === 'y' && ((d.gym || {})[dt] || {})[r.p.id];
@@ -6073,8 +6324,10 @@ window.NBPix = (function () {
         }).join('') + '</tr>';
     }).join('') + '</tbody>';
     var foot = '<tfoot><tr><td class="nm">출석 인원</td>' + dates.map(function (dt) {
-      var n = 0; list.forEach(function (r) { if (dayStatus(r.p.id, dt).k === 'y') n++; });
-      return '<td>' + n + '/' + list.length + '</td>';
+      var n = 0, target = 0; list.forEach(function (r) {
+        var k = dayStatus(r.p.id, dt).k; if (k === 'y') n++; if (k !== 'na') target++;
+      });
+      return '<td>' + n + '/' + target + '</td>';
     }).join('') + '</tr></tfoot>';
     $('tAtt').innerHTML = head + body + foot;
     var box = $('tAttBox'); box.scrollLeft = box.scrollWidth;   // 최근 날짜가 보이게
@@ -6085,13 +6338,17 @@ window.NBPix = (function () {
     var d = T.data, p = (d.roster || []).filter(function (x) { return x.id === id; })[0];
     if (!p) return;
     T.dlgId = id;
-    var all = allDates(), rg = periodRange(T.period);
+    var all = allDates().filter(function (dt) { return inPeriod(p, dt); }), rg = periodRange(T.period);
     var dates = all.filter(function (x) { return x >= rg[0] && x <= rg[1]; });
     var s = sumStats(id, dates), ls = lapStats(id, dates);
     $('dName').innerHTML = gdot(p.grade) + esc(p.name) + ' <small style="font-size:15px;font-weight:500;color:var(--ink-soft)">' + esc(p.grade ? p.grade + '학년 · ' : '') + esc(p.id) + '</small>';
     // 표에 없는 것만: 출석·결석·기타 수
     $('dKpis').innerHTML = kpi(PERIOD_NAME[T.period] + ' 출석', s.y, '일', '결석 ' + (s.x ? '<b style="color:var(--bad)">' + s.x + '</b>' : 0) + ' · 기타 ' + s.o);
 
+    var yearM = sumStats(id, all).m;
+    $('dKpis').innerHTML += kpi(d.year + '학년도 거리', f1(yearM / 1000), 'km', '이 학년도 전체 활동일 기준') +
+      (p.lifetimeM != null ? kpi('재학 중 누적 거리', f1(p.lifetimeM / 1000), 'km', '모든 학년도의 저장된 기록') : '') +
+      kpi('참여 대상 활동일', all.length, '일', esc((p.from || '시작일 미지정') + ' ~ ' + (p.to || '계속 참여')));
     // 학년 평균과 비교 (고른 기간): 하루 평균 바퀴, 평균 랩타임(운동장)
     var mates = (d.roster || []).filter(function (q) { return q.grade === p.grade; }), dv = [], lv = [];
     mates.forEach(function (q) {
@@ -6342,10 +6599,10 @@ window.NBPix = (function () {
     round();
     setInterval(round, 14000);   // 4명이 찍고 → 5초 뒤부터 1초 간격으로 차례로 사라지고 → 다시
   }
-  if (location.hash === '#checkdemo') setTimeout(runCheckDemo, 600);
+  if (MODE === 'demo' && location.hash === '#checkdemo') setTimeout(runCheckDemo, 600);
 
   /* 미리보기에서 카메라 없이 시험해 보기: 콘솔에서 nbTestScan('27-003') 또는 nbTestScan('NB21') */
-  window.nbTestScan = function (id) { onScan(id); };
+  if (MODE === 'demo') window.nbTestScan = function (id) { onScan(id); };
 
   /* ── 오프라인 도우미 등록: 와이파이 없는 운동장에서도 화면이 다시 열리게 ── */
   if (MODE !== 'gas' && 'serviceWorker' in navigator && (location.protocol === 'https:' || IS_LOCAL) && location.protocol !== 'file:') {
@@ -6354,32 +6611,52 @@ window.NBPix = (function () {
   // 저장 공간이 부족해도 아직 안 올라간 기록이 지워지지 않게 요청
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
-  /* ── 대기 기록 올리기: 어느 화면을 열어도 돈다 (체크 화면은 명단을 받은 뒤 시작) ── */
-  if (MODE === 'api' || MODE === 'demo') {
+  /* 기존 기기 연결과 화면별 즐겨찾기, 전송 재시도 */
+  if (!HAS_GAS) {
     setInterval(sync, 8000);
-    window.addEventListener('online', sync);
-    setTimeout(sync, 1500);
-  }
-
-  /* ── 시작 ── */
-  if (MODE === 'gas') {
-    google.script.url.getLocation(function (loc) {
-      var p = (loc && loc.parameter) || {};
-      KEY = p.key || '';
-      // 구글 화면 안에서는 카메라가 막혀 있어서 체크 메뉴를 숨긴다 (체크는 바깥 주소에서)
-      document.querySelector('.topbar a[data-view="check"]').hidden = true;
-      show(p.view === 'cards' || p.view === 'tv' ? p.view : 'board');
+    window.addEventListener('online', function () {
+      nextSyncAt = 0;
+      if (S.view === 'check') fetchInit();
+      else sync();
     });
-  } else if (MODE === 'setup') {
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === 'nb_cfg' && MODE === 'api') {
+        requireSetup('다른 탭에서 연결을 변경했어요. 다시 연결해 주세요.'); return;
+      }
+      if (canCheck() && ev.key && (ev.key === 'nb_confirmed' || ev.key.indexOf(Q_PREFIX) === 0)) {
+        var saved = load('nb_confirmed', null);
+        if (saved && !syncing && !S.initPending) applyInit(saved, true);
+      }
+    });
+    window.addEventListener('hashchange', function () {
+      if (location.hash === '#setup') { initSetup(); return; }
+      if (configMode && MODE === 'api' && loadCfg()) { location.reload(); return; }
+      if (!configMode) show(location.hash.slice(1));
+    });
+  }
+  $('cfgLink').addEventListener('click', changeConnection);
+  if (HAS_GAS) {
+    google.script.url.getLocation(function (loc) {
+      var params = (loc && loc.parameter) || {};
+      gasView = params.view || 'board';
+      // 기존 ?view=…&key=… 즐겨찾기를 읽되 새 링크나 브라우저 저장소에는 옮기지 않는다.
+      KEY = params.key || '';
+      if (KEY) show(gasView);
+      else initSetup();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-view],#tvLink'), function (a) {
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!configMode) show(a.getAttribute('data-view') || 'tv');
+      });
+    });
+  } else if (configMode) {
     initSetup();
   } else {
     if (MODE === 'demo') $('demoNote').hidden = false;
-    if (MODE === 'api') {
-      $('cfgLink').hidden = false;
-      $('cfgLink').addEventListener('click', function () { MODE = 'setup'; initSetup(); });
-    }
-    show((location.hash || '#check').slice(1));
-    window.addEventListener('hashchange', function () { if (MODE !== 'setup') show((location.hash || '#check').slice(1)); });
+    if (MODE === 'api') $('cfgLink').hidden = false;
+    show(location.hash.slice(1));
+    if (S.view !== 'check' && queue.length) sync();
   }
 })();
 </script>

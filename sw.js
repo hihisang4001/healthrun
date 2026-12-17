@@ -3,7 +3,7 @@
  * 한 번 인터넷으로 열어 두면, 운동장처럼 와이파이가 없는 곳에서도 화면이 다시 열린다.
  * 체크 화면을 고쳐서 다시 올릴 때는 아래 VERSION 숫자를 지금보다 하나 올린다 (예: nb-v9 → nb-v10).
  */
-var VERSION = 'nb-v135';
+var VERSION = 'nb-v136';
 var PRECACHE = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return /^nb-v[0-9]+$/.test(k) && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
