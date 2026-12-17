@@ -3,7 +3,7 @@
  * 한 번 인터넷으로 열어 두면, 운동장처럼 와이파이가 없는 곳에서도 화면이 다시 열린다.
  * 체크 화면을 고쳐서 다시 올릴 때는 아래 VERSION 숫자를 지금보다 하나 올린다 (예: nb-v9 → nb-v10).
  */
-var VERSION = 'nb-v136';
+var VERSION = 'nb-v137';
 var PRECACHE = [
   './',
   './index.html',
@@ -43,6 +43,7 @@ function fromCache(req, isPage) {
 
 self.addEventListener('fetch', function (event) {
   var req = event.request;
+  if (req.cache === 'no-store') return;                 // TV 버전 확인은 반드시 네트워크로
   if (req.method !== 'GET') return;                       // 기록 저장(POST)은 건드리지 않는다
   var url = new URL(req.url);
   if (url.hostname.indexOf('script.google') >= 0) return;  // 구글 시트 통신도 건드리지 않는다
